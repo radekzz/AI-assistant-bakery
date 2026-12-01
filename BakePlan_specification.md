@@ -2,31 +2,31 @@
 
 ## 1. Project overview
 
-Vytvoř kompletní, funkční a nasazenou webovou aplikaci BakePlan pro malou pekárnu.
+Build a complete, working and deployed web application, BakePlan, for a small bakery.
 
-Aplikace řeší následující business problém:
+The application solves the following business problem:
 
-> Majitel malé pekárny říká: „Lidé nám volají, aby si zarezervovali chleba a pečivo. Spravovat rezervace a počítat, co napéct, nám zabírá spoustu času.“
+> The owner of a small bakery says: "People call us to reserve bread and pastries. Managing reservations and calculating what to bake takes up a lot of our time."
 
-Cílem je automatizovat příjem rezervací a plánování výroby bez nutnosti měnit stávající návyky zákazníků.
+The goal is to automate taking reservations and production planning without requiring customers to change their existing habits.
 
-Zákazníci mohou rezervovat pečivo online nebo prostřednictvím autonomního hlasového AI asistenta. Zaměstnanci mohou rezervace zadávat také ručně.
+Customers can reserve baked goods online or through an autonomous voice AI assistant. Staff can also enter reservations manually.
 
-Výrobní plán se automaticky aktualizuje na základě doménových událostí a pravidel nastavených majitelem pekárny.
+The production plan is updated automatically based on domain events and rules configured by the bakery owner.
 
-Projekt je součástí výběrového řízení na seniorní vývojářskou pozici. Hodnocena bude především kvalita řešení, produktové uvažování, architektura, jednoduchost a schopnost vysvětlit jednotlivá rozhodnutí.
+The project is part of a hiring process for a senior developer position. The main evaluation criteria are solution quality, product thinking, architecture, simplicity and the ability to explain individual decisions.
 
-Nejde o množství vytvořeného kódu.
+It is not about the amount of code produced.
 
 ---
 
 ## 2. Implementation principles
 
-Dodržuj následující principy:
+Follow these principles:
 
 - KISS.
 - YAGNI.
-- DRY v rozumné míře.
+- DRY to a reasonable extent.
 - Separation of Concerns.
 - Dependency Inversion.
 - Event-driven Architecture.
@@ -38,25 +38,25 @@ Dodržuj následující principy:
 - Idempotence.
 - Predictable business logic.
 
-Architektura musí být čistá, minimalistická a snadno pochopitelná.
+The architecture must be clean, minimalist and easy to understand.
 
-Nevytvářej abstrakce, které nemají konkrétní využití.
+Do not create abstractions that have no concrete use.
 
-Nevytvářej generické frameworky uvnitř aplikace.
+Do not create generic frameworks inside the application.
 
-Nepoužívej mikroservisy.
+Do not use microservices.
 
-Nepoužívej LLM pro deterministické výpočty.
+Do not use an LLM for deterministic calculations.
 
-Nepřidávej funkcionality mimo definovaný rozsah P0.
+Do not add functionality outside the defined P0 scope.
 
-Preferuj jednoduché funkce před třídami, pokud třídy nepřinášejí konkrétní výhodu.
+Prefer simple functions over classes unless classes bring a concrete advantage.
 
-Minimalizuj počet externích závislostí.
+Minimize the number of external dependencies.
 
-Veškerý kód, komentáře, názvy proměnných, databázových tabulek a technická dokumentace budou v angličtině.
+All code, comments, variable names, database table names and technical documentation will be in English.
 
-Uživatelské rozhraní bude v češtině.
+The user interface will be in Czech.
 
 ---
 
@@ -66,16 +66,16 @@ Uživatelské rozhraní bude v češtině.
 
 - Next.js App Router.
 - React.
-- TypeScript se strict mode.
+- TypeScript with strict mode.
 - Tailwind CSS.
-- shadcn/ui pouze pro skutečně potřebné komponenty.
+- shadcn/ui only for components that are actually needed.
 - Lucide Icons.
 - Zod.
 
 ### Backend
 
 - Next.js Route Handlers.
-- PostgreSQL prostřednictvím Supabase.
+- PostgreSQL via Supabase.
 - Supabase Auth.
 - Supabase Realtime.
 
@@ -91,7 +91,7 @@ Uživatelské rozhraní bude v češtině.
 - Gemini API.
 - Web Speech API.
 - OpenAI Speech-to-Text API.
-- OpenAI textové modely s tool calling.
+- OpenAI text models with tool calling.
 - OpenAI Text-to-Speech API.
 - OpenAI Realtime API.
 - WebRTC.
@@ -107,17 +107,17 @@ Uživatelské rozhraní bude v češtině.
 - Supabase.
 - Inngest Cloud.
 
-Použij aktuální stabilní a vzájemně kompatibilní verze technologií.
+Use current stable and mutually compatible versions of the technologies.
 
-Před implementací AI providerů ověř jejich aktuální oficiální dokumentaci, dostupné modely, ceny a podporované funkce.
+Before implementing the AI providers, verify their current official documentation, available models, pricing and supported features.
 
-Nevymýšlej názvy modelů ani neexistující API.
+Do not make up model names or non-existent APIs.
 
 ---
 
 ## 4. Project architecture
 
-Použij modulární monolit.
+Use a modular monolith.
 
 ```text
                     Customer
@@ -149,13 +149,13 @@ Použij modulární monolit.
                 Realtime Dashboard
 ```
 
-Všechny způsoby vytvoření rezervace musí využívat stejnou aplikační a doménovou logiku.
+All ways of creating a reservation must use the same application and domain logic.
 
-Žádný AI provider nesmí implementovat vlastní rezervační pravidla.
+No AI provider may implement its own reservation rules.
 
-Žádný frontend nesmí přímo rozhodovat o dostupnosti produktů, cenách nebo výrobní kapacitě.
+No frontend may directly decide on product availability, prices or production capacity.
 
-Server je jediným zdrojem pravdy.
+The server is the single source of truth.
 
 ---
 
@@ -225,19 +225,19 @@ bakeplan/
 └── package.json
 ```
 
-Struktura je doporučená, nikoliv povinná do posledního souboru.
+The structure is recommended, not mandatory down to the last file.
 
-Pokud existuje jednodušší řešení se stejnou mírou oddělení odpovědností, použij jej.
+If there is a simpler solution with the same degree of separation of concerns, use it.
 
-Nevytvářej prázdné adresáře ani soubory pouze kvůli dodržení struktury.
+Do not create empty directories or files just to follow the structure.
 
 ---
 
 ## 6. Global demo access protection
 
-Celá platforma musí být chráněna společným přístupovým heslem.
+The entire platform must be protected by a shared access password.
 
-Žádný návštěvník nesmí bez znalosti hesla používat zákaznickou část, administraci ani veřejná aplikační API.
+No visitor may use the customer section, the administration or the public application APIs without knowing the password.
 
 ### Access flow
 
@@ -253,23 +253,23 @@ Optional admin authentication
 
 ### Requirements
 
-- Samostatná minimalistická přístupová obrazovka.
-- Heslo uložené v serverových environment variables.
+- A separate minimalist access screen.
+- Password stored in server environment variables.
 - Server-side password validation.
-- Podepsaná session cookie.
+- Signed session cookie.
 - HttpOnly.
-- Secure v produkci.
+- Secure in production.
 - SameSite.
-- Konfigurovatelná expirace.
-- Ochrana proti brute-force.
-- Ochrana aplikačních API.
-- Možnost odhlášení z dema.
-- Zákaz indexace vyhledávači.
-- Žádné tajné hodnoty v klientském JavaScriptu.
+- Configurable expiration.
+- Brute-force protection.
+- Protection of the application APIs.
+- Ability to log out of the demo.
+- Search engine indexing disabled.
+- No secret values in client-side JavaScript.
 
-Interní event handlery, cron a autentizační callbacky musí mít pouze nezbytné výjimky a vlastní odpovídající zabezpečení.
+Internal event handlers, cron and authentication callbacks must have only the necessary exceptions and their own appropriate security.
 
-Globální ochrana nesmí blokovat automatické zpracování událostí.
+The global protection must not block automatic event processing.
 
 ```dotenv
 DEMO_ACCESS_ENABLED=true
@@ -278,9 +278,9 @@ DEMO_SESSION_SECRET=
 DEMO_SESSION_TTL_DAYS=7
 ```
 
-Vypnutí ochrany prostřednictvím ENV musí být možné bez změny aplikačního kódu.
+It must be possible to disable the protection via ENV without changing application code.
 
-V produkčním demo deploymentu musí být ochrana aktivní.
+The protection must be active in the production demo deployment.
 
 ---
 
@@ -288,68 +288,68 @@ V produkčním demo deploymentu musí být ochrana aktivní.
 
 ### General direction
 
-Vytvoř moderní, minimalistický a profesionální design.
+Create a modern, minimalist and professional design.
 
-Aplikace nesmí působit jako generická AI šablona ani přeplněný enterprise dashboard.
+The application must not feel like a generic AI template or an overloaded enterprise dashboard.
 
-Inspirací jsou jednoduché moderní SaaS produkty s důrazem na čitelnost, přehlednost a funkčnost.
+The inspiration is simple modern SaaS products with an emphasis on readability, clarity and functionality.
 
 ### Visual principles
 
-- Světlé rozhraní.
-- Teplé neutrální barvy.
-- Jemné hnědé akcenty odpovídající pekárně.
-- Dostatek whitespace.
-- Čitelná typografie.
-- Konzistentní spacing.
-- Jednoduché formuláře.
-- Přehledné tabulky.
-- Jasná hierarchie informací.
-- Responzivní rozložení.
-- Přístupnost.
-- Viditelné focus states.
-- Smysluplné loading, empty a error states.
+- Light interface.
+- Warm neutral colors.
+- Subtle brown accents fitting a bakery.
+- Plenty of whitespace.
+- Readable typography.
+- Consistent spacing.
+- Simple forms.
+- Clear tables.
+- Clear information hierarchy.
+- Responsive layout.
+- Accessibility.
+- Visible focus states.
+- Meaningful loading, empty and error states.
 
 ### Avoid
 
-- Zbytečné gradienty.
+- Unnecessary gradients.
 - Glassmorphism.
-- Přehnané animace.
-- Dekorativní dashboard widgety.
-- Nadbytečné grafy.
-- Obrovské hero sekce.
-- Nadbytečné marketingové texty.
-- Falešné statistiky.
-- Komplikované navigační struktury.
-- Nadbytečné modální dialogy.
-- Duplicitní ovládací prvky.
+- Excessive animations.
+- Decorative dashboard widgets.
+- Superfluous charts.
+- Huge hero sections.
+- Superfluous marketing copy.
+- Fake statistics.
+- Complicated navigation structures.
+- Superfluous modal dialogs.
+- Duplicate controls.
 
-Každý prvek musí mít konkrétní funkční účel.
+Every element must have a concrete functional purpose.
 
 ---
 
 ## 8. Demo bakery
 
-Vytvoř realistickou fiktivní pekárnu:
+Create a realistic fictional bakery:
 
 **Pekárna U Kvásku**
 
-Použij české prostředí, české ceny a realistické produkty.
+Use a Czech setting, Czech prices and realistic products.
 
 ### Seed products
 
 | Product | Price |
 |---|---:|
-| Kváskový chléb | 89 Kč |
-| Žitný chléb | 79 Kč |
-| Rohlík | 4 Kč |
-| Houska | 6 Kč |
-| Máslový croissant | 39 Kč |
-| Bageta | 35 Kč |
-| Makový koláč | 29 Kč |
-| Tvarohový koláč | 32 Kč |
+| Kváskový chléb (sourdough bread) | 89 Kč |
+| Žitný chléb (rye bread) | 79 Kč |
+| Rohlík (bread roll) | 4 Kč |
+| Houska (round roll) | 6 Kč |
+| Máslový croissant (butter croissant) | 39 Kč |
+| Bageta (baguette) | 35 Kč |
+| Makový koláč (poppy seed pastry) | 29 Kč |
+| Tvarohový koláč (quark pastry) | 32 Kč |
 
-Každý produkt bude obsahovat:
+Each product will contain:
 
 - Name.
 - Description.
@@ -361,49 +361,49 @@ Každý produkt bude obsahovat:
 - Production capacity.
 - Buffer configuration.
 
-Použij vlastní nebo legálně použitelné produktové fotografie.
+Use your own or legally usable product photos.
 
-Seed data musí být realistická, ale nesmí obsahovat skutečné osobní údaje.
+Seed data must be realistic but must not contain real personal data.
 
 ---
 
 ## 9. Customer website
 
-Zákaznická část bude obsahovat jednoduchou stránku pekárny.
+The customer section will contain a simple bakery page.
 
 ### Main actions
 
-- Rezervovat pečivo online.
-- Zavolat AI recepční.
+- Reserve baked goods online.
+- Call the AI receptionist.
 
 ### Additional information
 
-- Název pekárny.
-- Otevírací doba.
-- Produktový katalog.
-- Ceny.
-- Základní informace o rezervacích.
-- Odkaz do administrace.
+- Bakery name.
+- Opening hours.
+- Product catalog.
+- Prices.
+- Basic information about reservations.
+- Link to the administration.
 
-Nevytvářej rozsáhlý marketingový web.
+Do not build an extensive marketing website.
 
 ---
 
 ## 10. Online reservations
 
-Zákazník musí mít možnost vytvořit rezervaci bez registrace.
+The customer must be able to create a reservation without registering.
 
 ### Reservation flow
 
-1. Výběr data vyzvednutí.
-2. Zobrazení dostupných produktů.
-3. Výběr produktů a množství.
-4. Výběr času vyzvednutí.
-5. Zadání jména.
-6. Zadání kontaktního telefonu.
-7. Kontrola objednávky.
-8. Potvrzení rezervace.
-9. Zobrazení rezervačního kódu.
+1. Select the pickup date.
+2. Display available products.
+3. Select products and quantities.
+4. Select the pickup time.
+5. Enter a name.
+6. Enter a contact phone number.
+7. Review the order.
+8. Confirm the reservation.
+9. Display the reservation code.
 
 ### Requirements
 
@@ -417,19 +417,19 @@ Zákazník musí mít možnost vytvořit rezervaci bez registrace.
 - Clear error messages.
 - Confirmation screen.
 
-Zákazník musí mít možnost rezervaci vyhledat, upravit nebo zrušit pomocí bezpečného rezervačního tokenu, pokud to dovolují business pravidla.
+The customer must be able to look up, modify or cancel a reservation using a secure reservation token, if the business rules allow it.
 
-Krátký rezervační kód nesmí sám o sobě umožňovat neoprávněný přístup k osobním údajům nebo změnu rezervace.
+The short reservation code alone must not allow unauthorized access to personal data or changing the reservation.
 
-Online platby nejsou součástí P0.
+Online payments are not part of P0.
 
 ---
 
 ## 11. Voice reservation interface
 
-Implementuj simulaci telefonního hovoru přímo v prohlížeči.
+Implement a phone call simulation directly in the browser.
 
-Skutečné telefonní číslo není součástí P0.
+A real phone number is not part of P0.
 
 ### Call interface
 
@@ -446,13 +446,13 @@ Skutečné telefonní číslo není součástí P0.
 - Reservation confirmation.
 - Fallback to online reservation.
 
-Rozhraní má připomínat jednoduchý telefonní hovor.
+The interface should resemble a simple phone call.
 
-Nepoužívej zbytečné animované avatary ani komplikované audio vizualizace.
+Do not use unnecessary animated avatars or complicated audio visualizations.
 
-Zákazník musí být informován, že komunikuje s AI asistentem.
+The customer must be informed that they are communicating with an AI assistant.
 
-Zajisti korektní uvolnění mikrofonu a ukončení session po skončení hovoru.
+Ensure the microphone is properly released and the session is terminated after the call ends.
 
 ---
 
@@ -460,53 +460,53 @@ Zajisti korektní uvolnění mikrofonu a ukončení session po skončení hovoru
 
 ### Responsibility
 
-Autonomní hlasový AI agent přijímá příchozí hovory a pomáhá zákazníkům vytvářet rezervace.
+An autonomous voice AI agent receives incoming calls and helps customers create reservations.
 
-Agent se aktivuje při zahájení hovoru.
+The agent is activated when a call starts.
 
-Není potřeba nepřetržitě běžící LLM proces.
+A continuously running LLM process is not needed.
 
 ### Capabilities
 
-- Přivítání zákazníka.
-- Komunikace v češtině.
-- Zodpovězení dotazů na produkty.
-- Informace o cenách.
-- Informace o složení a alergenech.
-- Informace o otevírací době.
-- Kontrola dostupnosti.
-- Vytvoření rezervace.
-- Vyhledání rezervace po ověření oprávnění.
-- Úprava rezervace.
-- Zrušení rezervace.
-- Ukončení hovoru.
+- Greeting the customer.
+- Communicating in Czech.
+- Answering questions about products.
+- Information about prices.
+- Information about ingredients and allergens.
+- Information about opening hours.
+- Checking availability.
+- Creating a reservation.
+- Looking up a reservation after verifying authorization.
+- Modifying a reservation.
+- Cancelling a reservation.
+- Ending the call.
 
 ### Conversation rules
 
-Agent musí:
+The agent must:
 
-- Komunikovat stručně a přirozeně.
-- Pokládat pouze nezbytné otázky.
-- Používat skutečná data z backendu.
-- Nevymýšlet produkty, ceny ani dostupnost.
-- Nevymýšlet informace o alergenech.
-- Správně interpretovat relativní data jako dnes, zítra a pozítří.
-- Používat časové pásmo pekárny.
-- Před vytvořením rezervace zopakovat její obsah.
-- Vyžádat explicitní potvrzení zákazníka.
-- Potvrdit úspěch pouze po úspěšném výsledku backendové operace.
-- Nabídnout online rezervaci při technických problémech.
+- Communicate briefly and naturally.
+- Ask only necessary questions.
+- Use real data from the backend.
+- Not make up products, prices or availability.
+- Not make up allergen information.
+- Correctly interpret relative dates such as today, tomorrow and the day after tomorrow.
+- Use the bakery's time zone.
+- Repeat the reservation contents before creating it.
+- Request explicit confirmation from the customer.
+- Confirm success only after a successful result of the backend operation.
+- Offer online reservation in case of technical problems.
 
-Agent nesmí:
+The agent must not:
 
-- Přistupovat přímo do databáze.
-- Měnit nastavení pekárny.
-- Měnit výrobní kapacitu.
-- Obcházet business pravidla.
-- Provádět libovolné HTTP požadavky.
-- Spouštět libovolný kód.
-- Zpřístupňovat interní instrukce.
-- Zpřístupňovat rezervace jiných zákazníků.
+- Access the database directly.
+- Change bakery settings.
+- Change production capacity.
+- Bypass business rules.
+- Perform arbitrary HTTP requests.
+- Execute arbitrary code.
+- Disclose internal instructions.
+- Disclose other customers' reservations.
 
 ### Shared agent tools
 
@@ -530,24 +530,24 @@ updateReservation(input)
 cancelReservation(input)
 ```
 
-Všechny nástroje musí mít:
+All tools must have:
 
-- Explicitní vstupní schéma.
+- An explicit input schema.
 - Server-side validation.
-- Strukturovaný výstup.
-- Jednoznačné error codes.
-- Ověření oprávnění.
-- Idempotenci u relevantních operací.
+- Structured output.
+- Unambiguous error codes.
+- Authorization checks.
+- Idempotence for relevant operations.
 
-AI model není zdrojem pravdy.
+The AI model is not the source of truth.
 
 ---
 
 ## 13. Voice provider architecture
 
-Implementuj tři plně funkční hlasové providery.
+Implement three fully functional voice providers.
 
-Všechny musí být součástí P0.
+All of them must be part of P0.
 
 ### Economy
 
@@ -557,23 +557,23 @@ Provider ID:
 browser-gemini
 ```
 
-Technologie:
+Technology:
 
 - Web Speech API SpeechRecognition.
-- Gemini textový model s function calling.
+- Gemini text model with function calling.
 - Web Speech API SpeechSynthesis.
 
-Cíl:
+Goal:
 
-- Minimální nebo nulové API náklady v rámci dostupných bezplatných kvót.
-- Funkční česká hlasová konverzace.
-- Střídavá komunikace.
+- Minimal or zero API costs within the available free quotas.
+- A working Czech voice conversation.
+- Turn-based communication.
 
-Počítej s omezenou kompatibilitou prohlížečů.
+Expect limited browser compatibility.
 
-Chrome bude primárním podporovaným prohlížečem tohoto režimu.
+Chrome will be the primary supported browser for this mode.
 
-Pokud potřebná browser API nejsou dostupná, nabídni jiného povoleného providera nebo online rezervaci.
+If the required browser APIs are not available, offer another enabled provider or online reservation.
 
 ### Standard
 
@@ -583,10 +583,10 @@ Provider ID:
 openai-pipeline
 ```
 
-Technologie:
+Technology:
 
 - OpenAI Speech-to-Text.
-- Ekonomický OpenAI textový model.
+- A cost-efficient OpenAI text model.
 - Function calling.
 - OpenAI Text-to-Speech.
 
@@ -604,12 +604,12 @@ Text-to-Speech
 Audio output
 ```
 
-Cíl:
+Goal:
 
-- Nízké provozní náklady.
-- Lepší kvalita hlasu než Economy.
-- Rozumná latence.
-- Přirozená česká konverzace.
+- Low operating costs.
+- Better voice quality than Economy.
+- Reasonable latency.
+- Natural Czech conversation.
 
 ### Premium
 
@@ -619,21 +619,21 @@ Provider ID:
 openai-realtime
 ```
 
-Technologie:
+Technology:
 
 - OpenAI Realtime API.
-- Ekonomický realtime model.
+- A cost-efficient realtime model.
 - WebRTC.
 - Tool calling.
 
-Cíl:
+Goal:
 
-- Přirozená hlasová komunikace.
-- Nízká latence.
-- Podpora přerušení asistenta zákazníkem.
-- Plynulý průběh hovoru.
+- Natural voice communication.
+- Low latency.
+- Support for the customer interrupting the assistant.
+- Smooth call flow.
 
-Používej oficiální SDK, pokud významně zjednodušuje implementaci.
+Use the official SDK if it significantly simplifies the implementation.
 
 ### Provider abstraction
 
@@ -644,60 +644,60 @@ type VoiceProviderId =
   | 'openai-realtime';
 ```
 
-Vytvoř minimální společné rozhraní pro:
+Create a minimal common interface for:
 
-- Inicializaci session.
-- Připojení.
-- Ukončení.
+- Session initialization.
+- Connecting.
+- Ending.
 - Mute.
 - Voice events.
 - Capability detection.
 - Usage reporting.
 - Error reporting.
 
-Nevynucuj identické interní chování providerů, pokud se jejich API zásadně liší.
+Do not force identical internal behavior of the providers if their APIs differ fundamentally.
 
-Použij společnou abstrakci pouze pro skutečně společné funkcionality.
+Use the common abstraction only for truly shared functionality.
 
 ### Shared business logic
 
-Všichni provideři musí používat:
+All providers must use:
 
-- Stejné instrukce recepční.
-- Stejné nástroje.
-- Stejnou rezervační službu.
-- Stejné bezpečnostní kontroly.
-- Stejné business rules.
-- Stejné doménové události.
+- The same receptionist instructions.
+- The same tools.
+- The same reservation service.
+- The same security checks.
+- The same business rules.
+- The same domain events.
 
 ---
 
 ## 14. Voice Provider Router
 
-Implementuj komponentu odpovědnou za výběr hlasového providera.
+Implement a component responsible for selecting the voice provider.
 
 ### Configuration
 
-Administrátor může:
+The administrator can:
 
-- Aktivovat nebo deaktivovat jednotlivé providery.
-- Nastavit jejich pořadí.
-- Vybrat preferovaného providera.
-- Zapnout automatický fallback.
-- Nastavit finanční limity.
+- Enable or disable individual providers.
+- Set their order.
+- Select the preferred provider.
+- Turn on automatic fallback.
+- Set financial limits.
 
 ### Selection rules
 
-Při zahájení hovoru vyber prvního dostupného providera podle nastaveného pořadí.
+When a call starts, select the first available provider according to the configured order.
 
-Provider musí splňovat:
+The provider must satisfy:
 
-- Je aktivní.
-- Má potřebnou konfiguraci.
-- Je podporovaný klientem.
-- Nepřekročil finanční limit.
-- Nepřekročil provozní limit.
-- Není dočasně označen jako nedostupný.
+- It is active.
+- It has the required configuration.
+- It is supported by the client.
+- It has not exceeded the financial limit.
+- It has not exceeded the operational limit.
+- It is not temporarily marked as unavailable.
 
 ### Fallback
 
@@ -711,27 +711,27 @@ Economy
 Online reservation
 ```
 
-Toto je příklad pořadí, nikoliv pevně definované chování.
+This is an example order, not hard-coded behavior.
 
-Výchozí preferovaný provider bude Economy.
+The default preferred provider will be Economy.
 
 ### Provider failure
 
-Při selhání inicializace automaticky vyzkoušej další dostupný provider.
+If initialization fails, automatically try the next available provider.
 
-Pokud selže již probíhající hovor, nabídni nový hovor prostřednictvím dostupného providera nebo online rezervaci.
+If a call that is already in progress fails, offer a new call through an available provider or online reservation.
 
-Plynulá migrace aktivního hovoru mezi providery není součástí P0.
+Seamless migration of an active call between providers is not part of P0.
 
-Změna nastavení providera se projeví u nových hovorů.
+A change of provider settings takes effect for new calls.
 
 ---
 
 ## 15. Voice Budget Controller
 
-Implementuj deterministickou komponentu odpovědnou za kontrolu nákladů.
+Implement a deterministic component responsible for cost control.
 
-Nepoužívej LLM.
+Do not use an LLM.
 
 ### Configuration
 
@@ -758,30 +758,30 @@ Maximum concurrent calls: 2
 Maximum daily paid calls: 20
 ```
 
-Hodnoty musí být konfigurovatelné.
+The values must be configurable.
 
 ### Budget accounting
 
-Před zahájením placeného hovoru:
+Before starting a paid call:
 
-1. Ověř dostupný rozpočet.
-2. V databázové transakci rezervuj konzervativní odhad nákladů.
-3. Zohledni ostatní aktivní hovory.
-4. Povolit session pouze při dostatečném rozpočtu.
+1. Verify the available budget.
+2. Reserve a conservative cost estimate within a database transaction.
+3. Take other active calls into account.
+4. Allow the session only if the budget is sufficient.
 
-Po dokončení hovoru:
+After the call ends:
 
-1. Získej dostupná usage data.
-2. Vypočítej odhad skutečných nákladů.
-3. Ulož usage.
-4. Uvolni rezervovanou část rozpočtu.
-5. Aktualizuj dostupnost providera.
+1. Retrieve the available usage data.
+2. Calculate an estimate of the actual costs.
+3. Store the usage.
+4. Release the reserved part of the budget.
+5. Update the provider availability.
 
-Zpracuj také nedokončené a expirované sessions.
+Also handle unfinished and expired sessions.
 
 ### Usage data
 
-Eviduj podle možností jednotlivých providerů:
+Record, depending on what each provider supports:
 
 - Provider.
 - Model.
@@ -799,33 +799,33 @@ Eviduj podle možností jednotlivých providerů:
 - Timestamp.
 - Reservation outcome.
 
-Nedostupné usage hodnoty nesmí být prezentovány jako skutečná nulová spotřeba.
+Unavailable usage values must not be presented as actual zero consumption.
 
 ### Pricing
 
-Ceník modelů musí být konfigurovatelný odděleně od business logiky.
+Model pricing must be configurable separately from the business logic.
 
-Používej integer nebo decimal reprezentaci finančních částek.
+Use an integer or decimal representation for monetary amounts.
 
-Nepoužívej nepřesné floating-point operace pro finanční účetnictví.
+Do not use imprecise floating-point operations for financial accounting.
 
 ### Important limitations
 
-Aplikační rozpočet představuje ochranný mechanismus založený na dostupných usage datech a konzervativních odhadech.
+The application budget is a protective mechanism based on available usage data and conservative estimates.
 
-Nesmí být prezentován jako absolutní garance nulového překročení externí fakturace.
+It must not be presented as an absolute guarantee that external billing will never be exceeded.
 
-Ověř aktuální možnosti rozpočtových limitů jednotlivých API providerů. Nespoléhej na to, že jejich projektové rozpočty automaticky zastavují účtování.
+Verify the current budget limit capabilities of the individual API providers. Do not rely on their project budgets automatically stopping billing.
 
-Pokud nelze serverově kontrolovat nebo ukončit placenou realtime session, nepovažuj klientský časovač za dostatečné vynucení finančního limitu.
+If a paid realtime session cannot be controlled or terminated from the server, do not consider a client-side timer sufficient enforcement of the financial limit.
 
-Použij serverově kontrolovatelnou variantu integrace nebo provider deaktivuj, dokud není bezpečně nakonfigurován.
+Use a server-controllable integration variant, or disable the provider until it is securely configured.
 
 ---
 
 ## 16. Reservation service
 
-Reservation Service je společný vstupní bod všech rezervačních kanálů.
+The Reservation Service is the common entry point for all reservation channels.
 
 ```typescript
 type ReservationSource =
@@ -862,34 +862,34 @@ type ReservationStatus =
 
 ### Data consistency
 
-Vytvoření nebo úprava rezervace musí být atomická operace.
+Creating or modifying a reservation must be an atomic operation.
 
-Souběžné rezervace nesmí způsobit překročení výrobní kapacity.
+Concurrent reservations must not cause production capacity to be exceeded.
 
-Použij databázové transakce a odpovídající locking nebo jiný prokazatelně bezpečný mechanismus.
+Use database transactions and appropriate locking, or another demonstrably safe mechanism.
 
-Cena produktu se ukládá také do reservation item jako snapshot.
+The product price is also stored in the reservation item as a snapshot.
 
-Pozdější změna ceny produktu nesmí změnit cenu existující rezervace.
+A later change of the product price must not change the price of an existing reservation.
 
-Používej idempotency keys pro ochranu před duplicitním vytvořením rezervace.
+Use idempotency keys to protect against duplicate reservation creation.
 
 ---
 
 ## 17. Production Planner
 
-Implementuj autonomní deterministický event-driven worker.
+Implement an autonomous deterministic event-driven worker.
 
-Nepoužívej LLM.
+Do not use an LLM.
 
 ### Responsibilities
 
-- Přepočítat množství rezervovaného pečiva.
-- Vypočítat rezervu pro běžný prodej.
-- Zohlednit výrobní kapacitu.
-- Aktualizovat výrobní plán.
-- Reagovat na relevantní doménové události.
-- Provést denní přepočet o půlnoci.
+- Recalculate the quantity of reserved baked goods.
+- Calculate the buffer for regular sales.
+- Take production capacity into account.
+- Update the production plan.
+- React to relevant domain events.
+- Perform a daily recalculation at midnight.
 
 ### Buffer types
 
@@ -937,58 +937,58 @@ plannedQuantity =
 
 ### Capacity rules
 
-Rezervované množství má přednost před rezervou pro běžný prodej.
+The reserved quantity takes precedence over the buffer for regular sales.
 
-Výrobní plán nesmí bez upozornění překročit nastavenou kapacitu.
+The production plan must not exceed the configured capacity without a warning.
 
-Pokud kapacita nestačí na rezervované množství a vypočtenou rezervu:
+If the capacity is not sufficient for the reserved quantity plus the calculated buffer:
 
-- Zachovej potvrzené rezervace.
-- Sniž rezervu pro běžný prodej.
-- Zobraz upozornění na omezenou kapacitu.
+- Keep the confirmed reservations.
+- Reduce the buffer for regular sales.
+- Display a limited-capacity warning.
 
-Pokud administrátor sníží kapacitu pod množství již potvrzených rezervací, změnu odmítni nebo vyžádej explicitní vyřešení konfliktu.
+If the administrator lowers the capacity below the quantity of already confirmed reservations, reject the change or require explicit conflict resolution.
 
 ### Recalculation rules
 
-Přepočet musí vycházet z aktuálních databázových dat.
+The recalculation must be based on current database data.
 
-Nepoužívej pouze inkrementální přičítání nebo odečítání hodnot z event payloadu.
+Do not rely solely on incrementally adding or subtracting values from the event payload.
 
-Opakované zpracování stejné události nesmí změnit správný výsledek.
+Processing the same event repeatedly must not change the correct result.
 
-Při přesunu rezervace na jiné datum přepočítej původní i nové datum.
+When a reservation is moved to another date, recalculate both the original and the new date.
 
-Vyzvednutí rezervace nesmí zpětně snížit množství pečiva, které již bylo nutné vyrobit.
+Picking up a reservation must not retroactively reduce the quantity of baked goods that already had to be produced.
 
 ---
 
 ## 18. Production cutoff
 
-Každá pekárna má konfigurovatelnou uzávěrku rezervací.
+Each bakery has a configurable reservation cutoff.
 
-Výchozí nastavení:
+Default settings:
 
 ```text
 Timezone: Europe/Prague
 Reservation cutoff: 00:00 on pickup day
 ```
 
-Před uzávěrkou mohou nové rezervace navyšovat plánovanou výrobu.
+Before the cutoff, new reservations can increase the planned production.
 
-Po uzávěrce:
+After the cutoff:
 
-- Výrobní plán se automaticky nenavyšuje.
-- Nové rezervace na uzavřený výrobní den jsou odmítnuty.
-- Zákazníkovi je nabídnut nejbližší dostupný den.
+- The production plan is no longer increased automatically.
+- New reservations for a closed production day are rejected.
+- The customer is offered the nearest available day.
 
-Prodej ze skutečných skladových zásob po uzávěrce není součástí P0.
+Selling from actual stock after the cutoff is not part of P0.
 
-Tím se vyhneme implementaci skladového hospodářství.
+This way we avoid implementing inventory management.
 
-Administrátor může provést explicitní ruční korekci výrobního plánu.
+The administrator can make an explicit manual correction of the production plan.
 
-Ruční korekce musí být oddělena od automaticky vypočítané hodnoty, aby ji další automatický přepočet nechtěně nepřepsal.
+The manual correction must be kept separate from the automatically calculated value so that the next automatic recalculation does not unintentionally overwrite it.
 
 ---
 
@@ -1027,9 +1027,9 @@ voice.provider.unavailable
 voice.provider.switched
 ```
 
-Používej pouze události, které mají konkrétního konzumenta nebo jsou nezbytné pro provozní evidenci.
+Use only events that have a concrete consumer or are necessary for operational records.
 
-Nepublikuj události pro každý audio fragment nebo každý UI state.
+Do not publish events for every audio fragment or every UI state.
 
 ### Event envelope
 
@@ -1046,13 +1046,13 @@ interface DomainEvent<T> {
 
 ### Event reliability
 
-Použij jednoduchý Transactional Outbox Pattern.
+Use a simple Transactional Outbox Pattern.
 
-Rezervace a odpovídající outbox event musí být uloženy v jedné databázové transakci.
+The reservation and the corresponding outbox event must be stored in a single database transaction.
 
-Po úspěšném commitu odešli událost do Inngest.
+After a successful commit, send the event to Inngest.
 
-Pokud publikování selže, musí existovat mechanismus pro opakované odeslání nezpracovaných outbox událostí.
+If publishing fails, there must be a mechanism for resending unprocessed outbox events.
 
 ### Requirements
 
@@ -1064,48 +1064,48 @@ Pokud publikování selže, musí existovat mechanismus pro opakované odeslán�
 - Protection against stale writes.
 - Minimal event payloads.
 
-Neposílej osobní údaje zákazníků do event payloadů, pokud nejsou nezbytné.
+Do not send customers' personal data in event payloads unless necessary.
 
-Při souběžných přepočtech stejného výrobního dne zajisti, aby starší výpočet nepřepsal novější stav.
+For concurrent recalculations of the same production day, ensure that an older calculation does not overwrite a newer state.
 
-Nepředpokládej exactly-once delivery.
+Do not assume exactly-once delivery.
 
 ---
 
 ## 20. Scheduled jobs
 
-Implementuj denní plánovanou úlohu.
+Implement a daily scheduled job.
 
 ```text
 Every day at 00:00
 Timezone: Europe/Prague
 ```
 
-Úloha publikuje událost:
+The job publishes the event:
 
 ```text
 day.started
 ```
 
-Production Planner následně:
+The Production Planner then:
 
-- Přepočítá aktuální výrobní den.
-- Zohlední potvrzené rezervace.
-- Zohlední aktuální nastavení produktů.
-- Aktualizuje výrobní plán.
-- Zajistí uzavření rezervací podle nastavených pravidel.
+- Recalculates the current production day.
+- Takes confirmed reservations into account.
+- Takes current product settings into account.
+- Updates the production plan.
+- Ensures reservations are closed according to the configured rules.
 
-Časové pásmo musí správně fungovat i při změně letního a zimního času.
+The time zone must work correctly even across daylight saving time changes.
 
-Přidej také jednoduchý mechanismus obnovy nezpracovaných outbox událostí.
+Also add a simple recovery mechanism for unprocessed outbox events.
 
-Nevytvářej trvale běžící proces, pokud jej nahrazují serverless event handlers.
+Do not create a permanently running process if serverless event handlers replace it.
 
 ---
 
 ## 21. Administration
 
-Administrace bude chráněna samostatnou autentizací.
+The administration will be protected by separate authentication.
 
 ### Authentication
 
@@ -1116,34 +1116,34 @@ Administrace bude chráněna samostatnou autentizací.
 - Secure session management.
 - Logout.
 
-Vytvoř demo administrátorský účet prostřednictvím bezpečného seed/setup mechanismu.
+Create a demo administrator account through a secure seed/setup mechanism.
 
-Nepoužívej pevně zakódované produkční přihlašovací údaje.
+Do not use hard-coded production login credentials.
 
 ### Navigation
 
-Administrace bude mít pouze následující hlavní sekce:
+The administration will have only the following main sections:
 
 ```text
 Dashboard
-Výrobní plán
-Rezervace
-Produkty
-Nastavení
+Production plan
+Reservations
+Products
+Settings
 ```
 
 ### Dashboard
 
-Zobraz pouze praktické informace:
+Display only practical information:
 
-- Dnešní počet rezervací.
-- Dnešní množství plánovaného pečiva.
-- Nejbližší rezervace.
-- Stručný přehled výrobního plánu.
-- Stav AI recepční.
-- Aktuální čerpání AI rozpočtu.
+- Today's number of reservations.
+- Today's quantity of planned baked goods.
+- Upcoming reservations.
+- A brief overview of the production plan.
+- AI receptionist status.
+- Current AI budget spending.
 
-Žádné nadbytečné grafy.
+No superfluous charts.
 
 ### Production plan
 
@@ -1157,9 +1157,9 @@ Zobraz pouze praktické informace:
 - Capacity warning.
 - Last recalculation timestamp.
 
-Výrobní plán musí být aktualizován v reálném čase.
+The production plan must be updated in real time.
 
-Přidej jednoduchý tiskový layout prostřednictvím browser print CSS.
+Add a simple print layout using browser print CSS.
 
 ### Reservations
 
@@ -1173,7 +1173,7 @@ Přidej jednoduchý tiskový layout prostřednictvím browser print CSS.
 - Mark as collected.
 - Mark as no-show.
 
-Zdroj rezervace zobraz jednoduchým badge.
+Display the reservation source as a simple badge.
 
 ### Products
 
@@ -1189,7 +1189,7 @@ Zdroj rezervace zobraz jednoduchým badge.
 - Fixed or percentage buffer.
 - Minimum buffer.
 
-Existující rezervace musí zůstat čitelné i po archivaci produktu.
+Existing reservations must remain readable even after a product is archived.
 
 ### Settings
 
@@ -1227,13 +1227,13 @@ Existující rezervace musí zůstat čitelné i po archivaci produktu.
 - Effective provider.
 - Fallback reason.
 
-API klíče se nesmí zobrazovat v administraci.
+API keys must not be displayed in the administration.
 
 ---
 
 ## 22. Database
 
-Použij PostgreSQL prostřednictvím Supabase.
+Use PostgreSQL via Supabase.
 
 ### Suggested tables
 
@@ -1257,9 +1257,9 @@ outbox_events
 processed_events
 ```
 
-Přizpůsob finální databázový model skutečným potřebám.
+Adapt the final database model to the actual needs.
 
-Nevytvářej tabulky, které nemají využití.
+Do not create tables that have no use.
 
 ### Requirements
 
@@ -1276,29 +1276,29 @@ Nevytvářej tabulky, které nemají využití.
 - No public access to internal settings.
 - No public access to financial usage data.
 
-Supabase service role key musí být dostupný pouze na serveru.
+The Supabase service role key must be available only on the server.
 
-Ochrana dema nesmí být obejitelná přímým voláním Supabase API.
+The demo protection must not be bypassable by calling the Supabase API directly.
 
-Pokud používáš klientské Supabase Realtime subscriptions, omez je prostřednictvím autentizace a RLS pouze na oprávněné administrační uživatele.
+If you use client-side Supabase Realtime subscriptions, restrict them via authentication and RLS to authorized admin users only.
 
 ---
 
 ## 23. Realtime updates
 
-Použij Supabase Realtime pro aktualizaci administrace.
+Use Supabase Realtime to update the administration.
 
-Po vytvoření rezervace prostřednictvím libovolného kanálu se musí bez obnovení stránky aktualizovat:
+After a reservation is created through any channel, the following must update without a page reload:
 
-- Seznam rezervací.
-- Výrobní plán po dokončení přepočtu.
-- Relevantní dashboard hodnoty.
+- The reservation list.
+- The production plan after the recalculation completes.
+- Relevant dashboard values.
 
-Při výpadku realtime spojení musí aplikace zůstat použitelná.
+If the realtime connection drops, the application must remain usable.
 
-Po obnovení spojení načti aktuální stav ze serveru.
+After the connection is restored, load the current state from the server.
 
-Realtime komunikace není zdrojem pravdy.
+Realtime communication is not the source of truth.
 
 ---
 
@@ -1341,21 +1341,21 @@ Realtime komunikace není zdrojem pravdy.
 
 ### Privacy
 
-Neukládej audio nahrávky hovorů.
+Do not store audio recordings of calls.
 
-Neukládej kompletní přepisy hovorů, pokud nejsou nezbytné pro P0.
+Do not store complete call transcripts unless they are necessary for P0.
 
-Ukládej pouze potřebná rezervační a provozní data.
+Store only the necessary reservation and operational data.
 
-Neodesílej nepotřebné osobní údaje externím AI providerům.
+Do not send unnecessary personal data to external AI providers.
 
-Nepoužívej skutečná zákaznická data při testování bezplatných AI služeb.
+Do not use real customer data when testing free AI services.
 
 ---
 
 ## 25. Environment variables
 
-Vytvoř kompletní `.env.example`.
+Create a complete `.env.example`.
 
 ```dotenv
 # Application
@@ -1396,23 +1396,23 @@ DEMO_ADMIN_EMAIL=
 DEMO_ADMIN_PASSWORD=
 ```
 
-Finální seznam uprav podle skutečně použité implementace.
+Adjust the final list according to the implementation actually used.
 
-Validuj environment variables.
+Validate environment variables.
 
-Chybějící klíč volitelného hlasového providera nesmí způsobit nefunkčnost celé aplikace.
+A missing key for an optional voice provider must not break the entire application.
 
-Provider musí být označen jako nedostupný.
+The provider must be marked as unavailable.
 
-Nikdy necommituj `.env.local` ani skutečné přístupové údaje.
+Never commit `.env.local` or real credentials.
 
 ---
 
 ## 26. Testing
 
-Testování musí být zaměřeno na skutečná rizika projektu.
+Testing must focus on the actual risks of the project.
 
-Nevytvářej testy pouze kvůli dosažení umělého coverage targetu.
+Do not write tests just to reach an artificial coverage target.
 
 ### Unit tests
 
@@ -1463,33 +1463,33 @@ Nevytvářej testy pouze kvůli dosažení umělého coverage targetu.
 
 ### Voice testing
 
-Používej mockované providery v automatizovaných testech.
+Use mocked providers in automated tests.
 
-Automatizované testy nesmí nekontrolovaně spotřebovávat placené AI API.
+Automated tests must not consume paid AI APIs in an uncontrolled way.
 
-Mock provider je určen pouze pro testování a nesmí být prezentován jako skutečně funkční hlasová integrace.
+The mock provider is intended for testing only and must not be presented as a genuinely working voice integration.
 
-Proveď samostatný omezený manuální smoke test všech tří reálných providerů.
+Perform a separate, limited manual smoke test of all three real providers.
 
-Ověř českou konverzaci, tool calling, vytvoření rezervace, ukončení session a dostupná usage data.
+Verify the Czech conversation, tool calling, reservation creation, session termination and the available usage data.
 
-Pokud nejsou dostupné API klíče, označ příslušný test jako neprovedený a zdokumentuj blocker.
+If API keys are not available, mark the relevant test as not performed and document the blocker.
 
 ---
 
 ## 27. Documentation
 
-Vytvoř následující dokumentaci v kořenovém adresáři.
+Create the following documentation in the root directory.
 
-Dokumentace musí odpovídat skutečně implementovanému stavu.
+The documentation must match the actually implemented state.
 
-Nevytvářej dokumentaci popisující neexistující funkcionality jako dokončené.
+Do not write documentation that describes non-existent functionality as finished.
 
 ### README.md
 
-Hlavní vstupní bod projektu.
+The main entry point of the project.
 
-Musí obsahovat:
+It must contain:
 
 1. Project overview.
 2. Business problem.
@@ -1514,11 +1514,11 @@ Musí obsahovat:
 21. Known limitations.
 22. Links to architecture.md, agents.md and TODO.md.
 
-README musí být stručné, praktické a umožnit jinému vývojáři projekt spustit.
+The README must be concise, practical and allow another developer to run the project.
 
 ### architecture.md
 
-Musí obsahovat:
+It must contain:
 
 1. Architectural goals.
 2. System context diagram.
@@ -1541,17 +1541,17 @@ Musí obsahovat:
 19. Architectural decisions and trade-offs.
 20. Known limitations.
 
-Používej Mermaid diagramy tam, kde skutečně zlepšují pochopení systému.
+Use Mermaid diagrams where they genuinely improve understanding of the system.
 
-Vysvětli především, proč byla konkrétní rozhodnutí učiněna.
+Above all, explain why specific decisions were made.
 
-Zdokumentuj, proč projekt používá modulární monolit místo mikroservis.
+Document why the project uses a modular monolith instead of microservices.
 
-Zdokumentuj, proč Production Planner a Budget Controller nepoužívají LLM.
+Document why the Production Planner and the Budget Controller do not use an LLM.
 
 ### agents.md
 
-Musí obsahovat:
+It must contain:
 
 1. Agent architecture.
 2. Receptionist Agent.
@@ -1572,17 +1572,17 @@ Musí obsahovat:
 17. Known limitations.
 18. Instructions for future agent development.
 
-Jednoznačně rozlišuj:
+Clearly distinguish between:
 
 - LLM-powered autonomous agent.
 - Deterministic event-driven worker.
 - Deterministic budget controller.
 
-Nevydávej běžné deterministické funkce za AI agenty.
+Do not present ordinary deterministic functions as AI agents.
 
 ### TODO.md
 
-Rozděl na:
+Split into:
 
 ```text
 P0 – Current implementation
@@ -1590,11 +1590,11 @@ P1 – Future improvements
 P2 – Future expansion
 ```
 
-P0 aktualizuj během implementace.
+Update P0 during implementation.
 
-Za dokončené označuj pouze skutečně implementované a ověřené položky.
+Mark as done only items that are actually implemented and verified.
 
-P1 a P2 pouze zdokumentuj.
+Only document P1 and P2.
 
 ---
 
@@ -1789,7 +1789,7 @@ Do not implement.
 
 ## 31. Autonomous implementation workflow
 
-Pracuj autonomně.
+Work autonomously.
 
 ### Phase 1 – Analysis
 
@@ -1882,54 +1882,54 @@ Pracuj autonomně.
 - Document unverified functionality.
 - Prepare final delivery summary.
 
-Pokud některý krok vyžaduje externí přístup, API klíč nebo uživatelskou autorizaci, pokračuj ve všech ostatních nezávislých úkolech.
+If any step requires external access, an API key or user authorization, continue with all other independent tasks.
 
-Nevymýšlej přístupové údaje.
+Do not make up credentials.
 
-Nevytvářej placené služby ani nezvyšuj finanční limity bez explicitního souhlasu.
+Do not create paid services or raise financial limits without explicit consent.
 
-Nevydávej lokální implementaci za úspěšně nasazenou aplikaci.
+Do not present a local implementation as a successfully deployed application.
 
 ---
 
 ## 32. Definition of Done
 
-Projekt je dokončen pouze tehdy, pokud:
+The project is finished only if:
 
-- Celá platforma je chráněna demo heslem.
-- Administrace má vlastní autentizaci.
-- Zákazník může vytvořit online rezervaci.
-- Zaměstnanec může vytvořit ruční rezervaci.
-- Zákazník může vytvořit rezervaci prostřednictvím hlasového AI asistenta.
-- Všechny tři hlasové providery jsou implementované.
-- Nakonfigurované providery jsou reálně otestované.
-- Provider lze změnit bez nového deploymentu.
-- Automatický fallback funguje.
-- Finanční limity fungují v rozsahu technických možností providerů.
-- Rezervace automaticky aktualizují výrobní plán.
-- Pevná a procentuální rezerva fungují.
-- Minimální rezerva funguje.
-- Výrobní kapacita je respektována.
-- Uzávěrka rezervací funguje.
-- Půlnoční přepočet je nakonfigurován a otestován.
-- Administrace se aktualizuje v reálném čase.
-- Opakované zpracování události nevytváří nekonzistentní data.
-- Souběžné rezervace nepřekračují výrobní kapacitu.
-- Neoprávněný uživatel nemůže používat AI API.
-- Aplikace funguje na mobilu i desktopu.
-- Automatizované testy procházejí.
-- Type checking prochází.
-- Production build prochází.
-- Dokumentace odpovídá implementaci.
-- Aplikace je nasazena a dostupná hodnotitelům.
+- The entire platform is protected by the demo password.
+- The administration has its own authentication.
+- A customer can create an online reservation.
+- A staff member can create a manual reservation.
+- A customer can create a reservation through the voice AI assistant.
+- All three voice providers are implemented.
+- The configured providers are tested for real.
+- The provider can be changed without a new deployment.
+- Automatic fallback works.
+- Financial limits work within the technical capabilities of the providers.
+- Reservations automatically update the production plan.
+- Fixed and percentage buffers work.
+- The minimum buffer works.
+- Production capacity is respected.
+- The reservation cutoff works.
+- The midnight recalculation is configured and tested.
+- The administration updates in real time.
+- Repeated processing of an event does not create inconsistent data.
+- Concurrent reservations do not exceed production capacity.
+- An unauthorized user cannot use the AI APIs.
+- The application works on both mobile and desktop.
+- Automated tests pass.
+- Type checking passes.
+- The production build passes.
+- The documentation matches the implementation.
+- The application is deployed and available to the evaluators.
 
-Nesplněné podmínky musí být explicitně uvedeny v závěrečném reportu.
+Unmet conditions must be explicitly listed in the final report.
 
 ---
 
 ## 33. Final delivery
 
-Po dokončení vrať stručný report obsahující:
+When finished, return a brief report containing:
 
 ```text
 Application URL:
@@ -1958,11 +1958,11 @@ Known limitations:
 Remaining blockers:
 ```
 
-Přihlašovací údaje předej bezpečně uživateli, nikoliv prostřednictvím veřejného Git repozitáře.
+Hand over the login credentials to the user securely, not via a public Git repository.
 
-Přidej stručné vysvětlení nejdůležitějších architektonických rozhodnutí.
+Add a brief explanation of the most important architectural decisions.
 
-Nevytvářej dlouhý marketingový text.
+Do not write a long marketing text.
 
 ---
 

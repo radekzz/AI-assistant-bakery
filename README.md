@@ -1,36 +1,305 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BakePlan
 
-## Getting Started
+## Co je součástí řešení a proč
 
-First, run the development server:
+**Běžící aplikace:** https://bakeplan.vercel.app. Je za demo heslem; heslo a přihlášení do administrace posílám zvlášť, ne v repozitáři.
+
+Majitel má dva problémy: **telefonáty kvůli rezervacím** a **počítání, co napéct**. Řešení proto stojí na dvou věcech: rezervace z různých kanálů se sbíhají na jedno místo a z nich se automaticky počítá výrobní plán.
+
+- **Online rezervace bez registrace.** Je to nejlevnější způsob, jak ubrat telefonáty. Zákazník si vybere den, pečivo a čas vyzvednutí a dostane kód a odkaz, přes který rezervaci sám změní nebo zruší. Účet zakládat nemusí, protože u chleba na zítřek by ho to jen odradilo.
+- **AI recepční po telefonu.** Část lidí (typicky starší zákazníci) bude volat dál, ať je web jakkoli dobrý. Hlasová asistentka přijme rezervaci, řekne cenu nebo alergeny a čísla i kód diktuje po znacích, aby si je volající mohl ověřit. Používá stejná pravidla jako web a nikdy nerozhoduje sama o kapacitě nebo ceně, jen volá rezervační službu. Má denní a měsíční rozpočet a při jeho vyčerpání nebo výpadku přepne na levnějšího poskytovatele, případně pošle zákazníka na online formulář. AI stojí peníze, takže je v nasazeném demu vypnutá (bez API klíčů). Aplikace to pozná a nabídne online rezervaci.
+- **Ruční rezervace v administraci.** Telefonáty nezmizí ze dne na den, proto obsluha zadá rezervaci z telefonu za pár vteřin. Platí pro ni stejná pravidla jako pro web.
+- **Výrobní plán.** Ten přímo odpovídá na otázku „co napéct“. Pro každý den se sečte zarezervované množství, přidá se rezerva pro pult (pevný počet nebo procento, se spodní hranicí podle produktu), plán se omezí denní kapacitou výrobku a obsluha může ručně přidat nebo ubrat. Pekárna peče přes noc, a tak admin večer vidí plán na zítřek. Rezervace se uzavírají se zavírací dobou posledního otevřeného dne před vyzvednutím (lze přepnout na pevný čas) a plán pak zamrzne. Plán se přepočítá do pár sekund po každé změně, v administraci se obnoví sám a dá se vytisknout.
+- **Spolehlivost místo funkcí navíc.** Všechny kanály volají jednu rezervační službu. Kapacita se hlídá pod zámky, takže se nemůže stát, že dva lidé zarezervují poslední bochník. Opakované odeslání nevytvoří duplicitu a události mezi rezervacemi a plánem jdou přes outbox, takže se neztratí ani při výpadku. U pekárny, která podle plánu ráno peče, je chyba v číslech dražší než chybějící funkce.
+- **Provoz zdarma.** Aplikace běží na bezplatných tarifech Vercelu, Supabase a Inngestu. Potvrzovací e-maily s kódem fungují, jakmile majitel v administraci vyplní SMTP. Do té doby zákazník vidí kód přímo na obrazovce. SMS jsem vědomě vynechal, protože stojí peníze a e-mail stačí.
+
+**Vědomě jsem vynechal** platby předem, zákaznické účty, sklad surovin a receptury a víc poboček. Nic z toho neřeší ani jeden ze dvou popsaných problémů a každá z těch věcí by řešení výrazně zkomplikovala.
+
+---
+
+Rezervace pečiva a plánování výroby pro malou pekárnu, s hlasovou AI recepční. Demo pro fiktivní **Pekárnu U Kvásku**.
+
+> UI je česky, kód a technická dokumentace anglicky (podle zadání).
+
+- [architecture.md](architecture.md): architecture, decisions and trade-offs
+- [agents.md](agents.md): AI receptionist, deterministic workers, tool contracts
+- [TODO.md](TODO.md): P0 status (verified items only), P1/P2 backlog
+
+## 1. Project overview
+
+BakePlan is a modular Next.js monolith. Customers reserve bread online or by talking to an AI receptionist in the browser. Staff can add reservations manually. A deterministic, event-driven planner keeps the production plan up to date, and the admin sees changes live.
+
+## 2. Business problem
+
+> "People call us to reserve bread and pastries. Managing reservations and calculating what to bake takes a lot of our time."
+
+## 3. Solution overview
+
+| Need | Solution |
+|---|---|
+| Customers keep calling | AI receptionist that answers "a call" in the browser, in Czech, and uses the same reservation rules as the web |
+| Customers who prefer the web | 5-step reservation without registration, with a secure link for changes |
+| Staff taking phone orders | Manual reservations in the admin |
+| "What do we bake tomorrow?" | Production plan per day: reserved + walk-in buffer (fixed / % / minimum), capped by capacity, plus a manual correction, printable |
+| AI costs must stay under control | Deterministic budget controller: daily/monthly limits, per-call reservations, automatic fallback to a cheaper provider or the online form |
+| External services fail | Outbox with retries, provider fallback; the web reservation never depends on AI |
+
+## 4. Implemented features
+
+Only verified features are listed. Full status is in [TODO.md](TODO.md).
+
+- **Demo gate.** The whole platform sits behind one password:
+  - HMAC-signed `HttpOnly` cookie,
+  - brute-force limit stored in Postgres,
+  - `noindex` everywhere.
+- **Customer site.** Homepage with opening hours and the product catalog. Online reservation, confirmation code, and manage, change or cancel through a secret link. Online reservations need an e-mail (phone optional). Lookup by code + e-mail or phone.
+- **Product photos.** Uploaded in the product form (JPEG, PNG or WebP up to 2 MB), stored in Postgres.
+- **E-mail settings.** SMTP is configured in the admin (Nastavení → E-mail); the password is stored encrypted (AES-GCM, key from `APP_SECRET`) and never shown again. `SMTP_URL` in the environment takes precedence. Without e-mail, customers see only the code and the manage link.
+- **Confirmation e-mail.** Online reservations require an e-mail. The customer receives the reservation code and the manage link (sent once via Inngest over SMTP; locally into Mailpit at http://localhost:54324). Staff can add an e-mail to manual reservations.
+- **Reservation Service.** Shared by web, voice and staff:
+  - server-side validation and pricing,
+  - capacity checks under row locks,
+  - reservation cutoff,
+  - idempotency keys,
+  - price snapshots.
+- **Events.**
+  - Transactional outbox, published to Inngest and retried by a recovery cron.
+  - The planner is an idempotent consumer.
+  - Midnight `day.started` cron in `Europe/Prague`.
+- **Production plan.** Fixed, percentage and minimum buffers. Capacity priority with a warning. Manual adjustment kept separate. The plan freezes at the cutoff. Realtime refresh and print layout.
+- **Admin.** Supabase Auth (email + password, no sign-up, `app_metadata.role = admin`). Sections:
+  - Dashboard,
+  - Production plan,
+  - Reservations (filters, detail, edit, cancel, collected, no-show),
+  - Products (archive, buffers, capacity),
+  - Settings (bakery, voice, budgets).
+- **AI receptionist.** Three providers:
+  - `browser-gemini`, `openai-pipeline` and `openai-realtime`,
+  - router with priority, preferred provider and automatic fallback,
+  - budget controller,
+  - server-side hang-up for realtime calls.
+  - Real API smoke tests are **not done yet** (no keys available), see [Known limitations](#21-known-limitations).
+
+## 5. Technology stack
+
+- **App:** Next.js 16 (App Router, Turbopack), React 19, TypeScript strict, Tailwind CSS 4, Lucide, Zod 4
+- **Data:** PostgreSQL on Supabase via `postgres` (direct SQL with transactions), Supabase Auth, Supabase Realtime
+- **Events:** Inngest (functions, cron, `sleepUntil`)
+- **AI:** Gemini `generateContent` REST, OpenAI Chat Completions, Audio (STT/TTS) and Realtime (WebRTC), Web Speech API
+- **Tests:** Vitest (unit and integration against a real Postgres), Playwright (E2E)
+- **Deploy:** Vercel, Supabase, Inngest Cloud
+
+UI primitives are a few local components in `src/components/ui.tsx` instead of shadcn/ui, because the app needs only buttons, inputs, cards and badges.
+
+## 6. Quick start (local)
+
+Requirements: Node 24+, Docker Desktop running.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd bakeplan
+npm install
+npm run db:start              # local Supabase (Postgres, Auth, Realtime) + migrations + seed
+cp .env.example .env.local    # then fill in the values, see section 7
+npm run setup:admin           # creates the demo admin from DEMO_ADMIN_EMAIL / DEMO_ADMIN_PASSWORD
+npm run dev:all               # Next.js on :3000 + Inngest Dev Server on :8288
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000 and enter the `DEMO_ACCESS_PASSWORD`. The admin is at `/admin`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Every next time** one command is enough:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run start                 # macOS/Linux: starts Docker Desktop (macOS) if needed, local Supabase if not running, then dev:all
+```
 
-## Learn More
+Ctrl+C stops the app servers. Supabase keeps running; stop it with `npm run db:stop`.
 
-To learn more about Next.js, take a look at the following resources:
+## 7. Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All variables are documented in [.env.example](.env.example). They are validated by Zod on first use (`src/lib/env.ts`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For local values, `npm run db:start` prints the Supabase URL and keys:
 
-## Deploy on Vercel
+| Variable | Local value |
+|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the `ANON_KEY` output |
+| `SUPABASE_SERVICE_ROLE_KEY` | the `SERVICE_ROLE_KEY` output (only for `setup:admin`) |
+| `INNGEST_DEV` | `1` |
+| `SMTP_URL` | `smtp://127.0.0.1:54325` (Mailpit; read the e-mails at http://localhost:54324) |
+| `APP_SECRET`, `DEMO_SESSION_SECRET` | `openssl rand -base64 48` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+A missing `GEMINI_API_KEY` or `OPENAI_API_KEY` only marks those providers as "not configured". The rest of the app works. `DEFAULT_VOICE_PROVIDER` from the brief is not used: the default (Economy) is seeded into the database, and the owner changes it in the admin without a redeploy.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 8. Supabase setup
+
+**Local.** Use `npm run db:start` (Supabase CLI in Docker).
+
+The project pins `supabase@3.5.0-beta.6`. With CLI 3.4.0, the realtime health check crashed (exit 139) on the test machine. Studio is excluded to save disk space.
+
+**Cloud:**
+
+1. Create a project (region close to Vercel, e.g. `eu-central-1`).
+2. Settings → Authentication: **disable sign-ups**.
+3. Apply migrations and seed: `npx supabase link --project-ref <ref>`, then `npx supabase db push`, then run `supabase/seed.sql` in the SQL editor.
+4. Take the **session** pooler connection string (port 5432) as `DATABASE_URL`. The transaction pooler (6543) hangs on concurrent queries from postgres.js.
+5. The Data API needs no exposure. All tables have RLS enabled and no `anon` grants.
+
+## 9. Database migrations
+
+Migrations live in `supabase/migrations/`. The initial schema (`20261129000000_initial_schema.sql`) contains tables, foreign keys, unique and check constraints, indexes, RLS, grants and the Realtime publication; later migrations add the per-minute call budget estimate, the e-mail confirmation, the cutoff mode, optional phone, product images and SMTP settings.
+
+- `npm run db:reset` re-applies migrations and seed locally (this wipes local data).
+
+## 10. Seed data
+
+`supabase/seed.sql` contains:
+
+- bakery settings (opening hours, cutoff at the previous open day's closing time, 14 days ahead),
+- 8 products with prices, ingredients, allergens, capacity and buffers,
+- voice provider settings with the default demo budget.
+
+Seed product images are our own SVG illustrations in `public/products`; photos uploaded in the admin are stored in Postgres. There is no personal data in the seed.
+
+## 11. Admin account setup
+
+There is no public registration. `npm run setup:admin` uses the service role key to create the user, or update an existing one, with `app_metadata.role = "admin"`.
+
+## 12. Inngest setup
+
+- **Local:** `npm run dev:all` starts the Dev Server. Its UI at http://localhost:8288 shows events and runs.
+- **Production:**
+  1. Create an app in Inngest Cloud.
+  2. Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` in Vercel.
+  3. After deploy, sync the app URL `https://<app>/api/inngest`, or use the Vercel integration.
+
+Functions:
+
+| Function | Trigger |
+|---|---|
+| `production-planner` | domain events |
+| `reservation-confirmation-email` | `reservation.created` |
+| `day-started` | cron `TZ=Europe/Prague 0 0 * * *` |
+| `outbox-recovery` | cron every 5 minutes (republish outbox, expire voice sessions, close plans after the cutoff) |
+| `voice-session-watchdog` | `voice.call.started` |
+
+## 13. Voice provider setup
+
+| Provider | Needs | Browser |
+|---|---|---|
+| Economy `browser-gemini` | `GEMINI_API_KEY` | Chrome (Web Speech API) |
+| Standard `openai-pipeline` | `OPENAI_API_KEY` | any modern browser with MediaRecorder |
+| Premium `openai-realtime` | `OPENAI_API_KEY` | WebRTC |
+
+Models are configurable through the env variables. Defaults were checked against the official docs on 2026-11-29. Also set hard spend limits directly at OpenAI (Project → Limits) and Google (Cloud Billing budget / spend cap): the app's budget is a protective layer, not a billing guarantee.
+
+## 14. Running locally
+
+| Command | What it does |
+|---|---|
+| `npm run start` | everything for local work: Docker (macOS) → Supabase → app + Inngest Dev Server |
+| `npm run dev:all` | app + Inngest Dev Server |
+| `npm run start:prod` | production server (`next start`) after `npm run build` |
+| `npm run dev` | app only. Events are kept in the outbox and published once Inngest is reachable. |
+| `npm run db:stop` | stops local Supabase |
+
+## 15. Running tests
+
+```bash
+npm test                 # unit tests (no DB needed)
+npm run test:integration # needs `npm run db:start`; uses a separate database `bakeplan_test`
+npm run test:e2e         # builds the app, runs it on :3100 with database `bakeplan_e2e` and its own Inngest Dev Server
+npm run typecheck && npm run lint && npm run build
+```
+
+Automated tests never call paid AI APIs. Outgoing requests to `openai.com` and `googleapis.com` are blocked in the test setup, and the LLM is replaced by a scripted mock.
+
+## 16. Deployment instructions
+
+1. **Supabase cloud:** follow section 8.
+2. **Vercel:** import the `bakeplan` directory as a Next.js project. Set all variables from `.env.example`:
+   - `NODE_ENV` is set by Vercel,
+   - `DEMO_ACCESS_ENABLED=true`,
+   - production values for `NEXT_PUBLIC_APP_URL`, `DATABASE_URL` (pooler) and the Supabase keys,
+   - `SMTP_URL` and `MAIL_FROM` from an e-mail provider with a verified sender domain (without them reservations work, but no confirmation e-mails are sent).
+3. **Inngest Cloud:** follow section 12.
+4. Run `npm run setup:admin` once, with the production env loaded locally.
+5. Verify:
+   - the demo gate,
+   - admin login,
+   - an online reservation,
+   - the plan recalculation (Inngest run),
+   - Settings → AI recepční shows the providers as "Nakonfigurováno".
+
+## 17. Demo access instructions
+
+1. Open the app and enter the demo password (shared privately, never in Git).
+2. On the customer site, try "Rezervovat online" and "Zavolat AI recepční". The microphone permission is required for the call.
+3. Open "Administrace" in the footer and sign in with the admin email and password.
+4. "Odhlásit z dema" in the footer clears the demo session.
+
+## 18. Architecture summary
+
+A modular monolith with a single source of truth (Postgres):
+
+- Every channel calls the same Reservation Service. The service writes the reservation and an outbox event in one transaction.
+- Inngest delivers the event to the Production Planner, which rebuilds the day's plan from current data.
+- Supabase Realtime tells the admin to refresh.
+
+AI providers only call whitelisted server tools. Details and diagrams are in [architecture.md](architecture.md).
+
+## 19. Security overview
+
+- **Demo gate in `src/proxy.ts`.** Exempt paths:
+  - `/access`, `/api/access` (rate limited),
+  - `/api/inngest` (Inngest signing key),
+  - `/robots.txt`.
+- **Admin.** Authorized server-side in every page, server action and route. The role lives in `app_metadata`, which only the service role can write.
+- **Customer data.**
+  - Changes need a 256-bit token. Only its hash is stored.
+  - The short code works only together with the e-mail or phone number, rate limited.
+- **Database.** RLS on all tables, no `anon` grants, admins have read-only access to two signal tables. Tests verify this.
+- **AI.**
+  - Keys are server-only. The realtime SDP exchange is proxied, so no key or ephemeral token reaches the browser.
+  - Tools are whitelisted, validated with Zod and require explicit confirmation for writes.
+  - No audio or transcripts are stored.
+- **Requests.** Same-origin check on JSON APIs (server actions have Next's built-in origin check). Security headers and `Permissions-Policy: microphone=(self)` are set.
+
+## 20. Cost management
+
+**Default demo limits:**
+
+- 5 USD per month, 1 USD per day,
+- 80 % fallback threshold,
+- 300 s (5 minutes) maximum per call, adjustable in Settings (30–900 s); 30 s inactivity timeout,
+- 2 concurrent calls, 20 paid calls per day.
+
+**Admission.** Before a call starts, the server reserves a conservative estimate (the provider's estimated price per minute × the maximum call length) inside a transaction under an advisory lock. Changing the maximum call length therefore also changes how much budget each call reserves.
+
+**Settlement.** After the call, the server stores the measured cost (Economy and Standard) or `max(client-reported, duration estimate)` (Realtime), then releases the reservation.
+
+**Enforcement.**
+
+- Overdue calls are expired and hung up by the watchdog and the 5-minute recovery job.
+- The Standard and Economy turn endpoints refuse work once the call's reserved amount is used up.
+
+**Rough cost of a full 5-minute call (estimates):**
+
+| Provider | Cost |
+|---|---|
+| Economy | about 0.02–0.085 USD, often 0 on the Gemini free tier |
+| Standard | about 0.05–0.135 USD |
+| Premium | about 0.17–0.42 USD (the per-call reservation: 0.085 / 0.135 / 0.42 USD) |
+
+## 21. Known limitations
+
+- **Voice is not tested against real APIs yet.** No API keys were available. The three real providers are implemented against the official docs, but the manual smoke test is not done. Unverified details:
+  - `gpt-transcribe` with `languages[]=cs`,
+  - the format of the realtime `Location` header,
+  - the Czech voice quality.
+- **The production demo runs without AI keys and without SMTP** (both cost money or need a verified sender domain). The call page then offers the online reservation, and customers see the code on screen instead of an e-mail.
+- **Realtime usage comes from the browser.** OpenAI delivers realtime usage to the client, so the server floors it with a duration-based estimate. The budget is a protective mechanism, not a guarantee against provider billing.
+- **Economy depends on the browser.** It works best in Chrome. Chrome's speech recognition sends audio to Google.
+- **No barge-in on turn-based providers.** The customer cannot interrupt Economy or Standard while the assistant speaks. Only Premium supports interruption.
+- **Timezone is deployment configuration** (`BAKERY_TIMEZONE`), because the midnight cron is scheduled in it.

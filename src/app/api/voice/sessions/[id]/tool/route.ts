@@ -1,7 +1,7 @@
 /**
  * Route handler for `/api/voice/sessions/[id]/tool` (Premium): the realtime model asks for a tool over the WebRTC data channel and the browser relays the call here.
  * POST(request, { params }) - same-origin, rate limited; `params.id` is the visitor's active openai-realtime session; body { name, arguments (JSON string) }; returns { output, notice, endCall }.
- * Notes: execution, validation and authorization happen on the server, bound to the session.
+ * Notes: execution, validation and authorization happen on the server, bound to the session and in its locale.
  */
 import { z } from 'zod';
 import { assertSameOrigin, handle, ok, rateLimit, readJson, visitorKey } from '@/lib/api';
@@ -27,7 +27,7 @@ export const POST = handle(async (request, { params }: { params: Promise<{ id: s
     args = {};
   }
 
-  const outcome = await executeTool(parsed.data.name, args, { sessionId: id, now: new Date() });
+  const outcome = await executeTool(parsed.data.name, args, { sessionId: id, now: new Date(), locale: session.locale });
   if (outcome.reservationOutcome) await recordOutcome(id, outcome.reservationOutcome);
   return ok({ output: outcome.result, notice: outcome.notice ?? null, endCall: Boolean(outcome.endCall) });
 });

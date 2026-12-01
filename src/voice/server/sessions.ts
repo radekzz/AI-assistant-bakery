@@ -6,10 +6,12 @@
  * - buildCandidates(providers, snapshot, settings, capabilities): router candidates with config, client support and
  *   budget status (capabilities null = treated as supported).
  * - globalThresholdReached(snapshot, threshold): whether global daily or monthly spending hit the fallback threshold.
- * - startVoiceSession({ capabilities, exclude, clientKey }, now): admits a new call: expire stale sessions -> check
- *   limits (enabled, per-visitor rate, concurrency) -> select provider -> reserve the conservative estimate.
- * - requireActiveSession(sessionId, clientKey, now): loads a session for a follow-up request; it must belong to the
- *   same visitor, be active and unexpired, and its server-measured spending must be below its reservation.
+ * - startVoiceSession({ capabilities, exclude, clientKey, locale? }, now): admits a new call: expire stale sessions ->
+ *   check limits (enabled, per-visitor rate, concurrency) -> select provider -> reserve the conservative estimate.
+ *   The session remembers locale (the visitor's UI language, 'cs' default) and returns the greeting in it.
+ * - requireActiveSession(sessionId, clientKey, now): loads a session for a follow-up request (with its locale); it
+ *   must belong to the same visitor, be active and unexpired, and its server-measured spending must be below its
+ *   reservation.
  * - recordTurnUsage(sessionId, usage, outcome?): adds server-measured usage of one turn; withinBudget=false once the
  *   call used up its reserved budget (the server then ends the call: a hard limit, not a client timer).
  * - recordOutcome(sessionId, outcome): stores the reservation outcome of the call.
@@ -36,6 +38,8 @@
  * Budget threshold/exhausted events are emitted at most once per scope and period.
  */
 import 'server-only';
+import { defaultLocale, toLocale, type Locale } from '@/i18n/config';
+import { tx } from '@/i18n/server-text';
 import { db, type Tx } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { env } from '@/lib/env';
@@ -135,11 +139,13 @@ export interface StartInput {
   capabilities: ClientCapabilities;
   exclude: VoiceProviderId[];
   clientKey: string;
+  locale?: Locale;
 }
 
 export type StartResult = { ok: true; session: StartedVoiceSession } | { ok: false; code: 'VOICE_DISABLED' | 'NO_PROVIDER_AVAILABLE' | 'CALL_LIMIT_REACHED' | 'RATE_LIMITED'; skipped: Selection['skipped'] };
 
 export async function startVoiceSession(input: StartInput, now = new Date()): Promise<StartResult> {
+  const locale = input.locale ?? defaultLocale;
   const { result, eventIds, hangups } = await db().begin(async (sql) => {
     await sql`select pg_advisory_xact_lock(${ADMISSION_LOCK_KEY})`;
     const expired = await expireOverdueInTx(sql, now);
@@ -181,8 +187,8 @@ export async function startVoiceSession(input: StartInput, now = new Date()): Pr
     const config = providerConfig(providerId);
     const expiresAt = new Date(now.getTime() + settings.maxCallSeconds * 1000);
     const [session] = await sql<{ id: string }[]>`
-      insert into voice_sessions (provider_id, model, started_at, last_activity_at, expires_at, is_paid, reserved_micros, client_key)
-      values (${providerId}, ${config.model}, ${now}, ${now}, ${expiresAt}, ${config.isPaid}, ${callReservationMicros(provider.estimatedPerMinuteMicros, settings.maxCallSeconds)}, ${input.clientKey})
+      insert into voice_sessions (provider_id, model, started_at, last_activity_at, expires_at, is_paid, reserved_micros, client_key, locale)
+      values (${providerId}, ${config.model}, ${now}, ${now}, ${expiresAt}, ${config.isPaid}, ${callReservationMicros(provider.estimatedPerMinuteMicros, settings.maxCallSeconds)}, ${input.clientKey}, ${locale})
       returning id`;
 
     eventIds.push(await enqueueEvent(sql, 'voice.call.started', { sessionId: session.id, providerId, expiresAt: expiresAt.toISOString() }, session.id));
@@ -198,7 +204,8 @@ export async function startVoiceSession(input: StartInput, now = new Date()): Pr
       session: {
         sessionId: session.id,
         providerId,
-        greeting: settings.greeting,
+        locale,
+        greeting: locale === 'en' ? settings.greetingEn : settings.greeting,
         maxCallSeconds: settings.maxCallSeconds,
         inactivitySeconds: settings.inactivitySeconds,
         expiresAt: expiresAt.toISOString(),
@@ -248,6 +255,7 @@ async function recordBudgetEvents(sql: Tx, snapshot: BudgetSnapshot, settings: V
 export interface ActiveSession {
   id: string;
   providerId: VoiceProviderId;
+  locale: Locale;
   model: string;
   startedAt: Date;
   expiresAt: Date;
@@ -259,7 +267,7 @@ export interface ActiveSession {
 export async function requireActiveSession(sessionId: string, clientKey: string, now = new Date()): Promise<ActiveSession> {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new AppError('NOT_FOUND');
   const [row] = await db()<Record<string, unknown>[]>`
-    select id, provider_id, model, status, started_at, expires_at, reserved_micros, accrued_micros, external_call_id
+    select id, provider_id, locale, model, status, started_at, expires_at, reserved_micros, accrued_micros, external_call_id
     from voice_sessions where id = ${sessionId} and client_key = ${clientKey}`;
   if (!row) throw new AppError('NOT_FOUND');
   if (row.status !== 'active' || (row.expires_at as Date).getTime() <= now.getTime()) throw new AppError('SESSION_EXPIRED');
@@ -267,6 +275,7 @@ export async function requireActiveSession(sessionId: string, clientKey: string,
   return {
     id: row.id as string,
     providerId: row.provider_id as VoiceProviderId,
+    locale: toLocale(row.locale),
     model: row.model as string,
     startedAt: row.started_at as Date,
     expiresAt: row.expires_at as Date,
@@ -344,7 +353,7 @@ export async function acquireTurnLease(sessionId: string, clientKey: string): Pr
     update voice_sessions set turn_locked_until = now() + ${TURN_LEASE_SECONDS} * interval '1 second'
     where id = ${sessionId} and client_key = ${clientKey} and status = 'active' and (turn_locked_until is null or turn_locked_until < now())
     returning id`;
-  if (rows.length === 0) throw new AppError('RATE_LIMITED', 'Počkejte prosím na odpověď.');
+  if (rows.length === 0) throw new AppError('RATE_LIMITED', tx('voice.waitForReply'));
 }
 
 export async function releaseTurnLease(sessionId: string): Promise<void> {

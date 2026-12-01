@@ -1,13 +1,19 @@
 /**
  * Reservation types and zod schemas shared by all channels.
- * - ReservationSource, ReservationStatus with Czech labels (reservationStatusLabels, reservationSourceLabels).
+ * - ReservationSource, ReservationStatus with Czech labels (reservationStatusLabels, reservationSourceLabels); labels per UI
+ *   language: reservationStatusLabelsByLocale / reservationStatusLabel(status, locale = 'cs'),
+ *   reservationSourceLabelsByLocale / reservationSourceLabel(source, locale = 'cs').
  * - MAX_QUANTITY_PER_ITEM, itemsSchema, phoneSchema.
  * - optionalPhoneSchema / emailSchema: empty string means "not provided"; e-mail is trimmed and stored lower-cased.
- * - createReservationSchema / updateReservationSchema with their input types.
- * - Reservation, ReservationItem: reservation as used by the app.
+ * - createReservationSchema / updateReservationSchema with their input types; createReservationSchema takes an optional
+ *   locale ('cs' | 'en', default 'cs'): the customer's language, used for the confirmation e-mail.
+ * - Messages are translatable texts (tx keys).
+ * - Reservation, ReservationItem: reservation as used by the app (locale = the customer's language).
  * - Actor: who performs an action; customers (web/voice) are bound by the cutoff, staff may also change statuses.
  */
 import { z } from 'zod';
+import { defaultLocale, locales, type Locale } from '@/i18n/config';
+import { tx } from '@/i18n/server-text';
 
 export type ReservationSource = 'online' | 'voice' | 'manual';
 export type ReservationStatus = 'confirmed' | 'cancelled' | 'collected' | 'no_show';
@@ -25,6 +31,20 @@ export const reservationSourceLabels: Record<ReservationSource, string> = {
   manual: 'Ručně',
 };
 
+export const reservationStatusLabelsByLocale: Record<Locale, Record<ReservationStatus, string>> = {
+  cs: reservationStatusLabels,
+  en: { confirmed: 'Confirmed', cancelled: 'Cancelled', collected: 'Collected', no_show: 'Not collected' },
+};
+
+export const reservationSourceLabelsByLocale: Record<Locale, Record<ReservationSource, string>> = {
+  cs: reservationSourceLabels,
+  en: { online: 'Online', voice: 'AI receptionist', manual: 'Manual' },
+};
+
+export const reservationStatusLabel = (status: ReservationStatus, locale: Locale = defaultLocale): string => reservationStatusLabelsByLocale[locale][status];
+
+export const reservationSourceLabel = (source: ReservationSource, locale: Locale = defaultLocale): string => reservationSourceLabelsByLocale[locale][source];
+
 export const MAX_QUANTITY_PER_ITEM = 500;
 
 export const itemsSchema = z
@@ -34,7 +54,7 @@ export const itemsSchema = z
       quantity: z.coerce.number().int().min(1).max(MAX_QUANTITY_PER_ITEM),
     }),
   )
-  .min(1, 'Vyberte alespoň jeden produkt.')
+  .min(1, tx('validation.itemsRequired'))
   .max(30);
 
 export const phoneSchema = z.string().trim().min(9).max(20);
@@ -46,20 +66,21 @@ export const optionalPhoneSchema = z.preprocess(
 
 export const emailSchema = z.preprocess(
   (value) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value),
-  z.email('Zadejte platný e-mail.').max(254).optional(),
+  z.email(tx('validation.emailInvalid')).max(254).optional(),
 );
 
 export const createReservationSchema = z.object({
   pickupDate: z.iso.date(),
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/),
   items: itemsSchema,
-  customerName: z.string().trim().min(2, 'Zadejte jméno.').max(80),
+  customerName: z.string().trim().min(2, tx('validation.nameRequired')).max(80),
   customerPhone: optionalPhoneSchema,
   customerEmail: emailSchema,
   idempotencyKey: z.string().min(8).max(200),
+  locale: z.enum(locales).default(defaultLocale),
 });
 
-export type CreateReservationInput = z.infer<typeof createReservationSchema>;
+export type CreateReservationInput = Omit<z.infer<typeof createReservationSchema>, 'locale'> & { locale?: Locale };
 
 export const updateReservationSchema = z.object({
   pickupDate: z.iso.date(),
@@ -90,6 +111,7 @@ export interface Reservation {
   customerName: string;
   customerPhone: string | null;
   customerEmail: string | null;
+  locale: Locale;
   confirmationEmailSentAt: Date | null;
   totalMinor: number;
   version: number;

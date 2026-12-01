@@ -3,6 +3,8 @@
  * - createReservation(source, input, ctx?): validates and stores a reservation; source = 'online' | 'voice' | 'manual'.
  *   Needs an e-mail or phone (online requires e-mail, its only copy of the code; voice requires phone). Idempotent by
  *   idempotencyKey ('voice:' prefix reserved for voice); a replay must match the original request or fails with CONFLICT.
+ *   input.locale (default 'cs') is stored as the reservation's language; validation issue texts in the error details are
+ *   in that language, error messages are translatable texts (tx keys, resolved by toErrorResult).
  * - updateReservation(id, input, ctx?): changes a confirmed reservation before the cutoff; existing products keep their snapshot price.
  * - cancelReservation(id, actor, ctx?): idempotent cancel; customers are bound by the cutoff.
  * - markReservationStatus(id, 'collected' | 'no_show'): staff only; does not reduce production (already baked).
@@ -24,6 +26,9 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { db, type Sql, type Tx } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { toLocale, type Locale } from '@/i18n/config';
+import { localize, textFor, tx } from '@/i18n/server-text';
+import { localizeProduct, type ProductTranslations } from '@/modules/products/types';
 import { deriveAccessToken, generateReservationCode, sha256 } from '@/lib/crypto';
 import { enqueueEvent } from '@/events/outbox';
 import { publishAfterCommit } from '@/events/publisher';
@@ -64,14 +69,14 @@ export interface CreatedReservation {
 }
 
 export async function createReservation(source: ReservationSource, rawInput: CreateReservationInput, ctx: Context = {}): Promise<CreatedReservation> {
-  const input = validate(createReservationSchema, rawInput);
+  const input = validate(createReservationSchema, rawInput, toLocale(rawInput?.locale));
   const now = ctx.now ?? new Date();
   const settings = await getBakerySettings();
   const phone = input.customerPhone === undefined ? null : normalizePhone(input.customerPhone);
-  if (input.customerPhone !== undefined && !phone) throw new AppError('VALIDATION_ERROR', 'Zadejte platné telefonní číslo.');
-  if (!phone && !input.customerEmail) throw new AppError('VALIDATION_ERROR', 'Zadejte e-mail nebo telefon.');
-  if (source === 'online' && !input.customerEmail) throw new AppError('VALIDATION_ERROR', 'Zadejte e-mail.');
-  if (source === 'voice' && !phone) throw new AppError('VALIDATION_ERROR', 'Zadejte platné telefonní číslo.');
+  if (input.customerPhone !== undefined && !phone) throw new AppError('VALIDATION_ERROR', tx('validation.phoneInvalid'));
+  if (!phone && !input.customerEmail) throw new AppError('VALIDATION_ERROR', tx('validation.contactRequired'));
+  if (source === 'online' && !input.customerEmail) throw new AppError('VALIDATION_ERROR', tx('validation.emailRequired'));
+  if (source === 'voice' && !phone) throw new AppError('VALIDATION_ERROR', tx('validation.phoneInvalid'));
 
   if (input.idempotencyKey.startsWith('voice:') !== (source === 'voice')) throw new AppError('VALIDATION_ERROR');
   assertDateBookable(input.pickupDate, settings, now);
@@ -96,9 +101,9 @@ export async function createReservation(source: ReservationSource, rawInput: Cre
     const { lines, totalMinor } = priceItems(items, products);
 
     const [row] = await sql<{ id: string }[]>`
-      insert into reservations (code, access_token_hash, source, pickup_date, pickup_time, customer_name, customer_phone, customer_email, total_minor, idempotency_key)
+      insert into reservations (code, access_token_hash, source, pickup_date, pickup_time, customer_name, customer_phone, customer_email, total_minor, idempotency_key, locale)
       values (${await uniqueCode(sql)}, ${sha256(accessToken)}, ${source}, ${input.pickupDate}, ${input.pickupTime},
-              ${input.customerName}, ${phone}, ${input.customerEmail ?? null}, ${totalMinor}, ${input.idempotencyKey})
+              ${input.customerName}, ${phone}, ${input.customerEmail ?? null}, ${totalMinor}, ${input.idempotencyKey}, ${input.locale})
       returning id`;
     await insertItems(sql, row.id, lines);
     const eventId = await enqueueEvent(sql, 'reservation.created', { reservationId: row.id, pickupDate: input.pickupDate }, ctx.correlationId);
@@ -116,7 +121,7 @@ export async function updateReservation(reservationId: string, rawInput: UpdateR
   const now = ctx.now ?? new Date();
   const settings = await getBakerySettings();
   const phone = input.customerPhone === undefined ? undefined : normalizePhone(input.customerPhone);
-  if (phone === null) throw new AppError('VALIDATION_ERROR', 'Zadejte platné telefonní číslo.');
+  if (phone === null) throw new AppError('VALIDATION_ERROR', tx('validation.phoneInvalid'));
   const items = normalizeItems(input.items);
 
   const eventId = await db().begin(async (sql) => {
@@ -259,26 +264,40 @@ export async function reservedQuantities(sql: Sql, date: string, productIds: str
   return new Map(rows.map((r) => [r.product_id, r.reserved]));
 }
 
-function validate<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
+function validate<S extends z.ZodType>(schema: S, value: unknown, locale: Locale = 'cs'): z.infer<S> {
   const parsed = schema.safeParse(value);
   if (!parsed.success) {
-    throw new AppError('VALIDATION_ERROR', undefined, { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) });
+    throw new AppError('VALIDATION_ERROR', undefined, { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${localize(i.message, locale)}`) });
   }
   return parsed.data;
 }
 
 interface LockedProduct extends PricedProduct {
+  translations: ProductTranslations;
   isActive: boolean;
   archived: boolean;
   dailyCapacity: number;
 }
 
 async function lockProducts(sql: Tx, ids: string[]): Promise<Map<string, LockedProduct>> {
-  const rows = await sql<{ id: string; name: string; price_minor: number; is_active: boolean; archived: boolean; daily_capacity: number }[]>`
-    select id, name, price_minor, is_active, archived_at is not null as archived, daily_capacity
+  const rows = await sql<
+    { id: string; name: string; price_minor: number; is_active: boolean; archived: boolean; daily_capacity: number; translations: ProductTranslations | null }[]
+  >`
+    select id, name, price_minor, is_active, archived_at is not null as archived, daily_capacity, translations
     from products where id = any(${ids}::uuid[]) order by id for no key update`;
   return new Map(
-    rows.map((r) => [r.id, { id: r.id, name: r.name, priceMinor: r.price_minor, isActive: r.is_active, archived: r.archived, dailyCapacity: r.daily_capacity }]),
+    rows.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        name: r.name,
+        priceMinor: r.price_minor,
+        isActive: r.is_active,
+        archived: r.archived,
+        dailyCapacity: r.daily_capacity,
+        translations: r.translations ?? {},
+      },
+    ]),
   );
 }
 
@@ -286,7 +305,9 @@ function assertProductsReservable(items: RequestedItem[], products: Map<string, 
   for (const item of items) {
     const product = products.get(item.productId);
     if (!product) throw new AppError('PRODUCT_NOT_FOUND', undefined, { productId: item.productId });
-    if (!product.isActive || product.archived) throw new AppError('PRODUCT_UNAVAILABLE', `${product.name} teď nelze rezervovat.`, { productId: product.id });
+    if (!product.isActive || product.archived) {
+      throw new AppError('PRODUCT_UNAVAILABLE', tx('validation.productUnavailable', { name: product.name, nameEn: englishName(product) }), { productId: product.id });
+    }
   }
 }
 
@@ -300,9 +321,16 @@ async function assertCapacity(sql: Tx, date: string, items: RequestedItem[], pro
     })
     .filter((line) => line.requested > line.available);
   if (shortages.length > 0) {
-    const text = shortages.map((s) => `${s.productName}: k dispozici ${s.available} ks`).join(', ');
-    throw new AppError('CAPACITY_EXCEEDED', `Požadované množství už nemáme k dispozici (${text}).`, { shortages });
+    const list = (locale: Locale) =>
+      shortages
+        .map((s) => textFor('validation.shortageItem', locale, { name: locale === 'en' ? englishName(products.get(s.productId)!) : s.productName, available: s.available }))
+        .join(', ');
+    throw new AppError('CAPACITY_EXCEEDED', tx('validation.capacityShortage', { items: list('cs'), itemsEn: list('en') }), { shortages });
   }
+}
+
+function englishName(product: LockedProduct): string {
+  return localizeProduct({ name: product.name, description: '', ingredients: '', translations: product.translations }, 'en').name;
 }
 
 interface LockedReservation {
@@ -379,6 +407,7 @@ interface ReservationRow {
   customer_name: string;
   customer_phone: string | null;
   customer_email: string | null;
+  locale: Locale;
   confirmation_email_sent_at: Date | null;
   total_minor: number;
   version: number;
@@ -389,7 +418,7 @@ interface ReservationRow {
 function reservationSelect(sql: Sql) {
   return sql`
     select r.id, r.code, r.source, r.status, r.pickup_date, to_char(r.pickup_time, 'HH24:MI') as pickup_time,
-           r.customer_name, r.customer_phone, r.customer_email, r.confirmation_email_sent_at, r.total_minor, r.version, r.created_at,
+           r.customer_name, r.customer_phone, r.customer_email, r.locale, r.confirmation_email_sent_at, r.total_minor, r.version, r.created_at,
            coalesce(json_agg(json_build_object(
              'productId', ri.product_id, 'productName', ri.product_name,
              'unitPriceMinor', ri.unit_price_minor, 'quantity', ri.quantity) order by ri.product_name)
@@ -408,6 +437,7 @@ function mapReservation(row: ReservationRow): Reservation {
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     customerEmail: row.customer_email,
+    locale: row.locale,
     confirmationEmailSentAt: row.confirmation_email_sent_at,
     totalMinor: row.total_minor,
     version: row.version,

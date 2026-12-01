@@ -1,6 +1,7 @@
 /**
  * Admin product list at `/admin/produkty`.
- * ProductsPage({ searchParams }) - authorizes the admin and lists products with price, capacity, buffer and status; `searchParams.archived=1` includes archived products.
+ * generateMetadata() - localized page title.
+ * ProductsPage({ searchParams }) - authorizes the admin and lists products with price, capacity, buffer and status; `searchParams.archived=1` includes archived products. Product names and texts follow the UI language.
  * Notes: defense in depth, every admin page authorizes itself, not only the layout.
  */
 import { requireAdminPage } from '@/modules/auth/admin';
@@ -8,26 +9,32 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
+import { getMessages } from '@/i18n/server';
 import { formatCzk } from '@/lib/money';
 import { listProductsForAdmin } from '@/modules/products/repository';
+import { localizeProduct } from '@/modules/products/types';
 
-export const metadata: Metadata = { title: 'Produkty' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getMessages()).m.admin.meta.products };
+}
 
 export default async function ProductsPage({ searchParams }: PageProps<'/admin/produkty'>) {
   await requireAdminPage();
+  const { locale, m } = await getMessages();
+  const t = m.admin.products;
   const showArchived = (await searchParams).archived === '1';
   const products = await listProductsForAdmin({ includeArchived: showArchived });
   return (
     <div>
       <PageHeader
-        title="Produkty"
+        title={t.title}
         actions={
           <>
             <Link href={showArchived ? '/admin/produkty' : '/admin/produkty?archived=1'} className={buttonClass('ghost')}>
-              {showArchived ? 'Skrýt archivované' : 'Zobrazit archivované'}
+              {showArchived ? t.hideArchived : t.showArchived}
             </Link>
             <Link href="/admin/produkty/novy" className={buttonClass('primary')}>
-              <Plus className="size-4" aria-hidden /> Nový produkt
+              <Plus className="size-4" aria-hidden /> {t.new}
             </Link>
           </>
         }
@@ -36,11 +43,11 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
         <table className="w-full min-w-[640px] text-sm">
           <thead className="border-b border-line text-left text-muted">
             <tr>
-              <th className="px-4 py-3 font-medium">Produkt</th>
-              <th className="px-4 py-3 text-right font-medium">Cena</th>
-              <th className="px-4 py-3 text-right font-medium">Kapacita / den</th>
-              <th className="px-4 py-3 font-medium">Rezerva</th>
-              <th className="px-4 py-3 font-medium">Stav</th>
+              <th className="px-4 py-3 font-medium">{t.product}</th>
+              <th className="px-4 py-3 text-right font-medium">{t.price}</th>
+              <th className="px-4 py-3 text-right font-medium">{t.capacity}</th>
+              <th className="px-4 py-3 font-medium">{t.buffer}</th>
+              <th className="px-4 py-3 font-medium">{t.status}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -48,17 +55,17 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
               <tr key={p.id} className="hover:bg-canvas">
                 <td className="px-4 py-3">
                   <Link href={`/admin/produkty/${p.id}`} className="font-medium hover:underline">
-                    {p.name}
+                    {localizeProduct(p, locale).name}
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatCzk(p.priceMinor)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatCzk(p.priceMinor, locale)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{p.dailyCapacity}</td>
                 <td className="px-4 py-3 text-muted">
-                  {p.bufferType === 'fixed' ? `${p.bufferValue} ks` : `${p.bufferValue} %`}
-                  {p.bufferMinimum > 0 && `, min. ${p.bufferMinimum} ks`}
+                  {p.bufferType === 'fixed' ? t.bufferPieces(p.bufferValue) : t.bufferPercent(p.bufferValue)}
+                  {p.bufferMinimum > 0 && t.bufferMinimum(p.bufferMinimum)}
                 </td>
                 <td className="px-4 py-3">
-                  {p.archivedAt ? <Badge>Archivováno</Badge> : p.isActive ? <Badge tone="success">Aktivní</Badge> : <Badge tone="warning">Neaktivní</Badge>}
+                  {p.archivedAt ? <Badge>{t.archived}</Badge> : p.isActive ? <Badge tone="success">{t.active}</Badge> : <Badge tone="warning">{t.inactive}</Badge>}
                 </td>
               </tr>
             ))}

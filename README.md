@@ -1,25 +1,25 @@
 # BakePlan
 
-## Co je součástí řešení a proč
+## What the solution includes and why
 
-**Běžící aplikace:** https://bakeplan.vercel.app. Je za demo heslem; heslo a přihlášení do administrace posílám zvlášť, ne v repozitáři.
+**Live app:** https://bakeplan.vercel.app. It sits behind a demo password; the password and the admin login are shared separately, never in the repository. The whole app (customer site, admin and the AI receptionist) can be switched between **Czech and English** (CZ / EN in the header).
 
-Majitel má dva problémy: **telefonáty kvůli rezervacím** a **počítání, co napéct**. Řešení proto stojí na dvou věcech: rezervace z různých kanálů se sbíhají na jedno místo a z nich se automaticky počítá výrobní plán.
+The owner has two problems: **phone calls to reserve bread** and **working out what to bake**. The solution rests on two things: reservations from every channel end up in one place, and the production plan is calculated from them automatically.
 
-- **Online rezervace bez registrace.** Je to nejlevnější způsob, jak ubrat telefonáty. Zákazník si vybere den, pečivo a čas vyzvednutí a dostane kód a odkaz, přes který rezervaci sám změní nebo zruší. Účet zakládat nemusí, protože u chleba na zítřek by ho to jen odradilo.
-- **AI recepční po telefonu.** Část lidí (typicky starší zákazníci) bude volat dál, ať je web jakkoli dobrý. Hlasová asistentka přijme rezervaci, řekne cenu nebo alergeny a čísla i kód diktuje po znacích, aby si je volající mohl ověřit. Používá stejná pravidla jako web a nikdy nerozhoduje sama o kapacitě nebo ceně, jen volá rezervační službu. Má denní a měsíční rozpočet a při jeho vyčerpání nebo výpadku přepne na levnějšího poskytovatele, případně pošle zákazníka na online formulář. AI stojí peníze, takže je v nasazeném demu vypnutá (bez API klíčů). Aplikace to pozná a nabídne online rezervaci.
-- **Ruční rezervace v administraci.** Telefonáty nezmizí ze dne na den, proto obsluha zadá rezervaci z telefonu za pár vteřin. Platí pro ni stejná pravidla jako pro web.
-- **Výrobní plán.** Ten přímo odpovídá na otázku „co napéct“. Pro každý den se sečte zarezervované množství, přidá se rezerva pro pult (pevný počet nebo procento, se spodní hranicí podle produktu), plán se omezí denní kapacitou výrobku a obsluha může ručně přidat nebo ubrat. Pekárna peče přes noc, a tak admin večer vidí plán na zítřek. Rezervace se uzavírají se zavírací dobou posledního otevřeného dne před vyzvednutím (lze přepnout na pevný čas) a plán pak zamrzne. Plán se přepočítá do pár sekund po každé změně, v administraci se obnoví sám a dá se vytisknout.
-- **Spolehlivost místo funkcí navíc.** Všechny kanály volají jednu rezervační službu. Kapacita se hlídá pod zámky, takže se nemůže stát, že dva lidé zarezervují poslední bochník. Opakované odeslání nevytvoří duplicitu a události mezi rezervacemi a plánem jdou přes outbox, takže se neztratí ani při výpadku. U pekárny, která podle plánu ráno peče, je chyba v číslech dražší než chybějící funkce.
-- **Provoz zdarma.** Aplikace běží na bezplatných tarifech Vercelu, Supabase a Inngestu. Potvrzovací e-maily s kódem fungují, jakmile majitel v administraci vyplní SMTP. Do té doby zákazník vidí kód přímo na obrazovce. SMS jsem vědomě vynechal, protože stojí peníze a e-mail stačí.
+- **Online reservation without registration.** The cheapest way to cut down phone calls. The customer picks a day, the bread and a pickup time, and gets a code and a link to change or cancel the reservation themselves. No account is needed, because for tomorrow's bread an account would only put people off.
+- **AI receptionist on the phone.** Some people (typically older customers) will keep calling however good the website is. The voice assistant takes a reservation, tells prices or allergens and spells numbers and codes character by character so the caller can check them. It follows the same rules as the website and never decides about capacity or prices itself; it only calls the reservation service. It has daily and monthly budgets, and when they run out or a provider fails it switches to a cheaper provider or sends the customer to the online form. The demo runs the Economy mode (browser speech + Gemini on Google's free tier), so calls cost nothing; please try it in Google Chrome. The paid OpenAI modes are implemented but switched off.
+- **Manual reservations in the admin.** Phone calls will not disappear overnight, so staff enter a phone reservation in a few seconds. The same rules apply as on the website.
+- **Production plan.** This answers "what do we bake" directly. For each day it adds up the reserved quantities, adds a buffer for walk-in customers (a fixed number or a percentage, with a per-product minimum), caps the plan at the product's daily capacity, and staff can add or remove items by hand. The bakery bakes overnight, so in the evening the admin shows tomorrow's plan. Reservations close at the closing time of the last open day before pickup (or at a fixed time), and the plan then freezes. The plan is recalculated within seconds of every change, refreshes itself in the admin and can be printed.
+- **Reliability over extra features.** Every channel calls one reservation service. Capacity is checked under row locks, so two people can never both reserve the last loaf. Submitting twice does not create a duplicate, and events between reservations and the plan go through an outbox, so nothing is lost when a service is down. For a bakery that bakes by the plan every morning, a wrong number costs more than a missing feature.
+- **Runs for free.** The app runs on the free tiers of Vercel, Supabase, Inngest and Gemini. Confirmation e-mails with the code work as soon as the owner fills in SMTP in the admin; until then the customer sees the code on screen. I deliberately left out SMS because it costs money and e-mail is enough.
 
-**Vědomě jsem vynechal** platby předem, zákaznické účty, sklad surovin a receptury a víc poboček. Nic z toho neřeší ani jeden ze dvou popsaných problémů a každá z těch věcí by řešení výrazně zkomplikovala.
+**Deliberately left out:** payments in advance, customer accounts, ingredient stock and recipes, and multiple branches. None of them solves either of the two problems, and each would make the solution considerably more complex.
 
 ---
 
-Rezervace pečiva a plánování výroby pro malou pekárnu, s hlasovou AI recepční. Demo pro fiktivní **Pekárnu U Kvásku**.
+Bread reservations and production planning for a small bakery, with an AI voice receptionist. Demo for the fictional **Pekárna U Kvásku** bakery.
 
-> UI je česky, kód a technická dokumentace anglicky (podle zadání).
+> The UI is available in Czech and English (switchable at runtime); code and technical documentation are in English.
 
 - [architecture.md](architecture.md): architecture, decisions and trade-offs
 - [agents.md](agents.md): AI receptionist, deterministic workers, tool contracts
@@ -37,7 +37,7 @@ BakePlan is a modular Next.js monolith. Customers reserve bread online or by tal
 
 | Need | Solution |
 |---|---|
-| Customers keep calling | AI receptionist that answers "a call" in the browser, in Czech, and uses the same reservation rules as the web |
+| Customers keep calling | AI receptionist that answers "a call" in the browser, in Czech or English, and uses the same reservation rules as the web |
 | Customers who prefer the web | 5-step reservation without registration, with a secure link for changes |
 | Staff taking phone orders | Manual reservations in the admin |
 | "What do we bake tomorrow?" | Production plan per day: reserved + walk-in buffer (fixed / % / minimum), capped by capacity, plus a manual correction, printable |
@@ -54,7 +54,7 @@ Only verified features are listed. Full status is in [TODO.md](TODO.md).
   - `noindex` everywhere.
 - **Customer site.** Homepage with opening hours and the product catalog. Online reservation, confirmation code, and manage, change or cancel through a secret link. Online reservations need an e-mail (phone optional). Lookup by code + e-mail or phone.
 - **Product photos.** Uploaded in the product form (JPEG, PNG or WebP up to 2 MB), stored in Postgres.
-- **E-mail settings.** SMTP is configured in the admin (Nastavení → E-mail); the password is stored encrypted (AES-GCM, key from `APP_SECRET`) and never shown again. `SMTP_URL` in the environment takes precedence. Without e-mail, customers see only the code and the manage link.
+- **E-mail settings.** SMTP is configured in the admin (Settings → E-mail); the password is stored encrypted (AES-GCM, key from `APP_SECRET`) and never shown again. `SMTP_URL` in the environment takes precedence. Without e-mail, customers see only the code and the manage link.
 - **Confirmation e-mail.** Online reservations require an e-mail. The customer receives the reservation code and the manage link (sent once via Inngest over SMTP; locally into Mailpit at http://localhost:54324). Staff can add an e-mail to manual reservations.
 - **Reservation Service.** Shared by web, voice and staff:
   - server-side validation and pricing,
@@ -148,7 +148,7 @@ The project pins `supabase@3.5.0-beta.6`. With CLI 3.4.0, the realtime health ch
 
 ## 9. Database migrations
 
-Migrations live in `supabase/migrations/`. The initial schema (`20261129000000_initial_schema.sql`) contains tables, foreign keys, unique and check constraints, indexes, RLS, grants and the Realtime publication; later migrations add the per-minute call budget estimate, the e-mail confirmation, the cutoff mode, optional phone, product images and SMTP settings.
+Migrations live in `supabase/migrations/`. The initial schema (`20261129000000_initial_schema.sql`) contains tables, foreign keys, unique and check constraints, indexes, RLS, grants and the Realtime publication; later migrations add the per-minute call budget estimate, the e-mail confirmation, the cutoff mode, optional phone, product images, SMTP settings, and the language support (`products.translations`, `reservations.locale`, `voice_settings.greeting_en`, `voice_sessions.locale`).
 
 - `npm run db:reset` re-applies migrations and seed locally (this wipes local data).
 
@@ -230,14 +230,14 @@ Automated tests never call paid AI APIs. Outgoing requests to `openai.com` and `
    - admin login,
    - an online reservation,
    - the plan recalculation (Inngest run),
-   - Settings → AI recepční shows the providers as "Nakonfigurováno".
+   - Settings → AI receptionist shows the configured providers as available.
 
 ## 17. Demo access instructions
 
 1. Open the app and enter the demo password (shared privately, never in Git).
-2. On the customer site, try "Rezervovat online" and "Zavolat AI recepční". The microphone permission is required for the call.
+2. On the customer site, try the online reservation and the call with the AI receptionist (in Google Chrome). The microphone permission is required for the call. Switch the language with CZ / EN in the header.
 3. Open "Administrace" in the footer and sign in with the admin email and password.
-4. "Odhlásit z dema" in the footer clears the demo session.
+4. "Leave the demo" ("Odhlásit z dema") in the footer clears the demo session.
 
 ## 18. Architecture summary
 
@@ -294,11 +294,11 @@ AI providers only call whitelisted server tools. Details and diagrams are in [ar
 
 ## 21. Known limitations
 
-- **Voice is not tested against real APIs yet.** No API keys were available. The three real providers are implemented against the official docs, but the manual smoke test is not done. Unverified details:
+- **Only the Economy voice mode is verified with real calls.** Economy (browser speech + Gemini) runs locally and in the production demo on Google's free tier. The OpenAI modes (Standard, Premium) are implemented against the official docs but not verified end to end. Unverified details:
   - `gpt-transcribe` with `languages[]=cs`,
   - the format of the realtime `Location` header,
-  - the Czech voice quality.
-- **The production demo runs without AI keys and without SMTP** (both cost money or need a verified sender domain). The call page then offers the online reservation, and customers see the code on screen instead of an e-mail.
+  - the voice quality of the OpenAI modes.
+- **The production demo runs without paid AI keys and without SMTP.** Only the free Gemini key is configured; customers see the reservation code on screen instead of an e-mail.
 - **Realtime usage comes from the browser.** OpenAI delivers realtime usage to the client, so the server floors it with a duration-based estimate. The budget is a protective mechanism, not a guarantee against provider billing.
 - **Economy depends on the browser.** It works best in Chrome. Chrome's speech recognition sends audio to Google.
 - **No barge-in on turn-based providers.** The customer cannot interrupt Economy or Standard while the assistant speaks. Only Premium supports interruption.

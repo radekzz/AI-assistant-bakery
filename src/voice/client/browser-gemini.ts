@@ -4,16 +4,18 @@
  *
  * - createBrowserGeminiProvider(session, events): ProviderFactory returning a VoiceProvider (connect, setMuted, disconnect).
  *
- * Notes: replies are spoken via toSpokenText with the codes returned during this call, so phone numbers and codes are
- * read character by character. The microphone is requested explicitly so a denial is an initialization failure,
+ * Notes: recognition, synthesis voice and spelling use the session's locale (speechLocale: cs-CZ / en-US). Replies
+ * are spoken via toSpokenText with the codes returned during this call, so phone numbers and codes are read
+ * character by character. The microphone is requested explicitly so a denial is an initialization failure,
  * not a silent call. Recognition stops after each phrase or silence and is resumed unless busy (a start() on an
  * already started recognition is ignored). Chrome loads voices asynchronously, so connect waits briefly for them
  * so the greeting uses the best voice too.
  */
 'use client';
+import { speechLocale } from '@/i18n/config';
 import type { ConversationTurn, TurnResponse } from '../types';
 import { toSpokenText } from '../speech-text';
-import { pickCzechVoice } from './voice-pick';
+import { pickVoice } from './voice-pick';
 import { postJson, type ProviderFactory } from './provider';
 
 interface RecognitionLike {
@@ -36,17 +38,18 @@ export const createBrowserGeminiProvider: ProviderFactory = (session, events) =>
   let muted = false;
   let closed = false;
   const knownCodes: string[] = [];
+  const lang = speechLocale(session.locale);
 
-  function czechVoice(): SpeechSynthesisVoice | undefined {
-    return pickCzechVoice(speechSynthesis.getVoices());
+  function callVoice(): SpeechSynthesisVoice | undefined {
+    return pickVoice(speechSynthesis.getVoices(), session.locale);
   }
 
   function speak(text: string): Promise<void> {
     return new Promise((resolve) => {
       if (!text || closed) return resolve();
-      const utterance = new SpeechSynthesisUtterance(toSpokenText(text, knownCodes));
-      utterance.lang = 'cs-CZ';
-      const voice = czechVoice();
+      const utterance = new SpeechSynthesisUtterance(toSpokenText(text, knownCodes, session.locale));
+      utterance.lang = lang;
+      const voice = callVoice();
       if (voice) utterance.voice = voice;
       utterance.onend = () => resolve();
       utterance.onerror = () => resolve();
@@ -85,12 +88,12 @@ export const createBrowserGeminiProvider: ProviderFactory = (session, events) =>
   return {
     id: 'browser-gemini',
     async connect() {
-      if (!Recognition || !('speechSynthesis' in window)) throw new Error('Web Speech API není v tomto prohlížeči dostupné');
+      if (!Recognition || !('speechSynthesis' in window)) throw new Error('Web Speech API is not available in this browser');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
 
       recognition = new Recognition();
-      recognition.lang = 'cs-CZ';
+      recognition.lang = lang;
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
@@ -99,7 +102,7 @@ export const createBrowserGeminiProvider: ProviderFactory = (session, events) =>
         if (result?.isFinal && text) void handleUtterance(text);
       };
       recognition.onerror = (event) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') events.onError(new Error('Mikrofon není povolen'));
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') events.onError(new Error('Microphone permission denied'));
       };
       recognition.onend = () => listen();
 

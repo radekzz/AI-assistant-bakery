@@ -12,6 +12,7 @@
 import 'server-only';
 import { db } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { tx } from '@/i18n/server-text';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_TOTAL_IMAGE_BYTES = 50 * 1024 * 1024;
@@ -28,16 +29,16 @@ export function detectImageType(bytes: Uint8Array): ImageType | null {
 }
 
 export async function saveProductImage(file: File): Promise<string> {
-  if (file.size === 0) throw new AppError('VALIDATION_ERROR', 'Soubor je prázdný.');
-  if (file.size > MAX_IMAGE_BYTES) throw new AppError('VALIDATION_ERROR', 'Obrázek může mít nejvýše 2 MB.');
+  if (file.size === 0) throw new AppError('VALIDATION_ERROR', tx('validation.imageEmpty'));
+  if (file.size > MAX_IMAGE_BYTES) throw new AppError('VALIDATION_ERROR', tx('validation.imageTooLarge'));
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = detectImageType(bytes);
-  if (!type) throw new AppError('VALIDATION_ERROR', 'Nahrajte obrázek ve formátu JPEG, PNG nebo WebP.');
+  if (!type) throw new AppError('VALIDATION_ERROR', tx('validation.imageType'));
   const id = await db().begin(async (sql) => {
     await sql`select pg_advisory_xact_lock(hashtext('product_images_quota'))`;
     const [{ total }] = await sql<{ total: number }[]>`select coalesce(sum(byte_size), 0)::bigint::float8 as total from product_images`;
     if (total + bytes.length > MAX_TOTAL_IMAGE_BYTES) {
-      throw new AppError('VALIDATION_ERROR', 'Úložiště obrázků je plné (50 MB). Nahrajte menší soubor; nepoužívané obrázky se automaticky smažou do druhého dne.');
+      throw new AppError('VALIDATION_ERROR', tx('validation.imageStorageFull'));
     }
     const [row] = await sql<{ id: string }[]>`
       insert into product_images (content_type, byte_size, data) values (${type}, ${bytes.length}, ${Buffer.from(bytes)}) returning id`;
@@ -56,7 +57,7 @@ export async function claimProductImage(url: string | null): Promise<void> {
   if (!url?.startsWith(PRODUCT_IMAGE_PATH)) return;
   const id = url.slice(PRODUCT_IMAGE_PATH.length);
   const result = await db()`update product_images set created_at = now() where id = ${id}`;
-  if (result.count === 0) throw new AppError('VALIDATION_ERROR', 'Nahraný obrázek už není k dispozici, nahrajte ho prosím znovu.');
+  if (result.count === 0) throw new AppError('VALIDATION_ERROR', tx('validation.imageGone'));
 }
 
 export async function pruneOrphanProductImages(): Promise<number> {

@@ -1,19 +1,24 @@
 /**
  * Client form for bakery settings on `/admin/nastaveni`.
  * BakerySettingsForm({ settings }) - edits name, opening hours, closed dates, reservation cutoff (mode, days before, time), pickup slot length and max days ahead; saves via saveBakerySettingsAction.
+ * Texts and weekday names follow the UI language (useI18n).
  * Notes: in `previous_closing` mode the fixed cutoff fields are hidden and the stored values are kept for switching back.
  */
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Card, Field, Input, Select, Textarea } from '@/components/ui';
-import { weekdayLabels, type BakerySettings, type CutoffMode, type OpeningHours } from '@/modules/settings/types';
+import { useI18n } from '@/i18n/client';
+import type { BakerySettings, CutoffMode, OpeningHours } from '@/modules/settings/types';
 import { saveBakerySettingsAction } from '../../actions';
 
-const days = Object.keys(weekdayLabels) as (keyof OpeningHours)[];
+const days: (keyof OpeningHours)[] = ['1', '2', '3', '4', '5', '6', '7'];
 
 export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
   const router = useRouter();
+  const { m } = useI18n();
+  const t = m.admin.bakery;
+  const weekdayLabels = m.admin.labels.weekday;
   const [hours, setHours] = useState(settings.openingHours);
   const [cutoffMode, setCutoffMode] = useState<CutoffMode>(settings.cutoffMode);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -36,7 +41,7 @@ export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
     };
     start(async () => {
       const result = await saveBakerySettingsAction(payload);
-      setMessage(result.ok ? { tone: 'success', text: 'Uloženo.' } : { tone: 'danger', text: result.error.message });
+      setMessage(result.ok ? { tone: 'success', text: t.saved } : { tone: 'danger', text: result.error.message });
       router.refresh();
     });
   }
@@ -45,16 +50,16 @@ export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
     <form action={onSubmit}>
       <Card className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Název pekárny" htmlFor="name">
+          <Field label={t.name} htmlFor="name">
             <Input id="name" name="name" defaultValue={settings.name} required maxLength={120} />
           </Field>
-          <Field label="Časové pásmo" htmlFor="timezone" hint="Nastavuje se v konfiguraci nasazení (BAKERY_TIMEZONE), stejně jako půlnoční přepočet.">
+          <Field label={t.timezone} htmlFor="timezone" hint={t.timezoneHint}>
             <Input id="timezone" value={settings.timezone} disabled readOnly />
           </Field>
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Otevírací doba</legend>
+          <legend className="mb-2 text-sm font-medium">{t.openingHours}</legend>
           <div className="space-y-2">
             {days.map((day) => {
               const value = hours[day];
@@ -68,13 +73,13 @@ export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
                       onChange={(e) => setHours({ ...hours, [day]: e.target.checked ? { open: '07:00', close: '17:00' } : null })}
                       className="size-4 accent-accent"
                     />
-                    Otevřeno
+                    {t.open}
                   </label>
                   {value && (
                     <div className="flex items-center gap-2">
-                      <Input type="time" aria-label={`${weekdayLabels[day]} od`} value={value.open} onChange={(e) => setHours({ ...hours, [day]: { ...value, open: e.target.value } })} className="w-32" />
+                      <Input type="time" aria-label={t.from(weekdayLabels[day])} value={value.open} onChange={(e) => setHours({ ...hours, [day]: { ...value, open: e.target.value } })} className="w-32" />
                       <span aria-hidden>–</span>
-                      <Input type="time" aria-label={`${weekdayLabels[day]} do`} value={value.close} onChange={(e) => setHours({ ...hours, [day]: { ...value, close: e.target.value } })} className="w-32" />
+                      <Input type="time" aria-label={t.to(weekdayLabels[day])} value={value.close} onChange={(e) => setHours({ ...hours, [day]: { ...value, close: e.target.value } })} className="w-32" />
                     </div>
                   )}
                 </div>
@@ -84,45 +89,41 @@ export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Zavřené dny" htmlFor="closedDates" hint="Data ve formátu RRRR-MM-DD, oddělená čárkou nebo novým řádkem.">
+          <Field label={t.closedDates} htmlFor="closedDates" hint={t.closedDatesHint}>
             <Textarea id="closedDates" name="closedDates" defaultValue={settings.closedDates.join('\n')} />
           </Field>
           <div className="grid gap-4">
             <Field
-              label="Uzávěrka rezervací"
+              label={t.cutoff}
               htmlFor="cutoffMode"
-              hint={
-                cutoffMode === 'previous_closing'
-                  ? 'Rezervace na den D lze dělat do konce otevírací doby posledního otevřeného dne před D (např. na úterý do pondělí 18:00, na pondělí do soboty).'
-                  : '0 dní a 00:00 = rezervace na den D lze dělat do půlnoci před dnem D.'
-              }
+              hint={cutoffMode === 'previous_closing' ? t.cutoffPreviousHint : t.cutoffFixedHint}
             >
               <Select id="cutoffMode" name="cutoffMode" value={cutoffMode} onChange={(e) => setCutoffMode(e.target.value as CutoffMode)}>
-                <option value="previous_closing">S koncem otevírací doby předchozího dne</option>
-                <option value="fixed">Pevný čas</option>
+                <option value="previous_closing">{t.cutoffPrevious}</option>
+                <option value="fixed">{t.cutoffFixed}</option>
               </Select>
             </Field>
             {cutoffMode === 'fixed' && (
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Uzávěrka – dní předem" htmlFor="cutoffDaysBefore">
+                <Field label={t.cutoffDaysBefore} htmlFor="cutoffDaysBefore">
                   <Input id="cutoffDaysBefore" name="cutoffDaysBefore" inputMode="numeric" defaultValue={settings.cutoffDaysBefore} />
                 </Field>
-                <Field label="Uzávěrka – čas" htmlFor="cutoffTime">
+                <Field label={t.cutoffTime} htmlFor="cutoffTime">
                   <Input id="cutoffTime" name="cutoffTime" type="time" defaultValue={settings.cutoffTime} />
                 </Field>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Interval vyzvednutí" htmlFor="pickupSlotMinutes">
+              <Field label={t.pickupSlot} htmlFor="pickupSlotMinutes">
                 <Select id="pickupSlotMinutes" name="pickupSlotMinutes" defaultValue={settings.pickupSlotMinutes}>
-                  {[10, 15, 20, 30, 60].map((m) => (
-                    <option key={m} value={m}>
-                      {m} min
+                  {[10, 15, 20, 30, 60].map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {t.minutes(minutes)}
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Field label="Rezervace dopředu (dní)" htmlFor="maxDaysAhead">
+              <Field label={t.maxDaysAhead} htmlFor="maxDaysAhead">
                 <Input id="maxDaysAhead" name="maxDaysAhead" inputMode="numeric" defaultValue={settings.maxDaysAhead} />
               </Field>
             </div>
@@ -131,7 +132,7 @@ export function BakerySettingsForm({ settings }: { settings: BakerySettings }) {
 
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
         <Button type="submit" disabled={pending}>
-          {pending ? 'Ukládám…' : 'Uložit nastavení pekárny'}
+          {pending ? t.saving : t.save}
         </Button>
       </Card>
     </form>

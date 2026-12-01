@@ -7,8 +7,11 @@
  * - timeToMinutes(time) / minutesToTime(minutes): 'HH:MM' to minutes since midnight and back.
  * - dayAndMonthStart(now, timeZone): first instant of the bakery-local day and month containing now.
  * - isLocalDate(value): validates 'YYYY-MM-DD' with a round-trip check that rejects impossible dates such as 2026-02-31.
- * - formatLocalDate(date), formatDateTime(instant, timeZone, withSeconds?): Czech display formatting.
+ * - formatLocalDate(date, locale = 'cs'), formatDateTime(instant, timeZone, withSeconds?, locale = 'cs'): display formatting
+ *   in the UI language.
  */
+import { defaultLocale, intlLocale, type Locale } from '@/i18n/config';
+
 export type LocalDate = string;
 export type LocalTime = string;
 
@@ -109,12 +112,17 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-const czechDate = new Intl.DateTimeFormat('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dateFormats = new Map<Locale, Intl.DateTimeFormat>();
 
-export function formatLocalDate(date: LocalDate): string {
-  return czechDate.format(new Date(`${date}T12:00:00Z`));
+export function formatLocalDate(date: LocalDate, locale: Locale = defaultLocale): string {
+  let format = dateFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    dateFormats.set(locale, format);
+  }
+  return format.format(new Date(`${date}T12:00:00Z`));
 }
 
-export function formatDateTime(instant: Date, timeZone: string, withSeconds = false): string {
-  return new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'short', timeStyle: withSeconds ? 'medium' : 'short', timeZone }).format(instant);
+export function formatDateTime(instant: Date, timeZone: string, withSeconds = false, locale: Locale = defaultLocale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'short', timeStyle: withSeconds ? 'medium' : 'short', timeZone }).format(instant);
 }

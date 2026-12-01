@@ -4,12 +4,13 @@
  * - createOpenAiRealtimeProvider(session, events): ProviderFactory returning a VoiceProvider; disconnect() returns the
  *   token usage observed in response.done events.
  *
- * Notes: the SDP exchange goes through our server (no key in the browser); tool calls arriving on the data channel
+ * Notes: the opening greeting instruction is in the session's locale. The SDP exchange goes through our server (no key in the browser); tool calls arriving on the data channel
  * are relayed to our server, which executes them. After endCall the farewell is let to finish (3.5 s) before
  * hanging up. The data channel "opened" promise is awaited later; its no-op catch avoids an unhandled rejection if
  * the SDP step fails first.
  */
 'use client';
+import { messages } from '@/i18n/messages';
 import type { ClientReportedUsage, VoiceReservationNotice } from '../types';
 import { postJson, type ProviderFactory } from './provider';
 
@@ -91,7 +92,7 @@ export const createOpenAiRealtimeProvider: ProviderFactory = (session, events) =
       pc.ontrack = (e) => (audio.srcObject = e.streams[0]);
       pc.onconnectionstatechange = () => {
         if (pc && (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') && !ending) {
-          events.onError(new Error('Spojení bylo přerušeno'));
+          events.onError(new Error('Connection lost'));
         }
       };
       stream.getTracks().forEach((track) => pc!.addTrack(track, stream!));
@@ -112,7 +113,7 @@ export const createOpenAiRealtimeProvider: ProviderFactory = (session, events) =
         throw new Error('Realtime connection failed during setup');
       }
 
-      send({ type: 'response.create', response: { instructions: `Pozdrav zákazníka touto větou: „${session.greeting}“` } });
+      send({ type: 'response.create', response: { instructions: messages[session.locale].voice.realtimeGreeting(session.greeting) } });
       events.onActivity('speaking');
     },
     setMuted(value) {

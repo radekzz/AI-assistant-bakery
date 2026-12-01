@@ -3,11 +3,12 @@
  * reservation by staff updating the production plan, an online customer reservation appearing in
  * the admin, product buffer edits (incl. photo upload served publicly with a safe content type)
  * recalculating the plan, and voice provider configuration with automatic budget fallback
- * (exhausting the Economy budget switches provider without a deploy; the API enforces the same).
+ * (exhausting the Economy budget switches provider without a deploy; the API enforces the same), and switching
+ * the admin to English and back to Czech with the language switcher.
  * Notes: beforeAll PUTs /api/inngest so the Inngest Dev Server registers functions before the first
  * event. The planner runs asynchronously (outbox -> Inngest -> worker), so expectPlanQuantity
- * reloads until the value matches. The plan checks assume the first
- * bookable day is tomorrow in Prague (true before today's closing time with the seeded cutoff).
+ * reloads until the value matches. The plan checks use the first
+ * bookable day offered by the wizard (data-date), so they work at any time of day, also after the closing-time cutoff.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { loginAdmin, reserveOnline } from './helpers';
@@ -31,7 +32,7 @@ async function expectPlanQuantity(product: string, column: number, value: string
   }).toPass({ timeout: 30_000 });
 }
 
-const tomorrowInPrague = () => new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+let pickupDate = '';
 
 test('admin login shows the dashboard', async () => {
   await expect(page.getByText('Rezervace na dnes')).toBeVisible();
@@ -40,6 +41,7 @@ test('admin login shows the dashboard', async () => {
 
 test('staff creates a manual reservation and the production plan updates', async () => {
   await page.goto('/admin/rezervace/nova');
+  pickupDate = (await page.locator('fieldset button').first().getAttribute('data-date'))!;
   await page.locator('fieldset button').first().click();
   await page.getByRole('button', { name: 'Pokračovat' }).click();
   await page.getByLabel('Počet – Žitný chléb').fill('7');
@@ -56,7 +58,7 @@ test('staff creates a manual reservation and the production plan updates', async
   await page.goto('/admin/rezervace?date=all&source=manual');
   await expect(page.getByRole('row', { name: /Pan Telefonický/ })).toBeVisible();
 
-  await page.goto(`/admin/vyroba?date=${tomorrowInPrague()}`);
+  await page.goto(`/admin/vyroba?date=${pickupDate}`);
   await expectPlanQuantity('Žitný chléb', 1, '7');
   await expectPlanQuantity('Žitný chléb', 4, '17');
 });
@@ -91,7 +93,7 @@ test('product buffer update recalculates the plan', async () => {
   expect(image.status()).toBe(200);
   expect(image.headers()['content-type']).toBe('image/png');
 
-  await page.goto(`/admin/vyroba?date=${tomorrowInPrague()}`);
+  await page.goto(`/admin/vyroba?date=${pickupDate}`);
   await expectPlanQuantity('Žitný chléb', 4, '14');
 });
 
@@ -121,4 +123,25 @@ test('provider configuration and automatic budget fallback', async () => {
   await expect(page.getByText('Uloženo. Změny platí pro nové hovory.')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Přeskočen Standard: Vypnuto')).toBeVisible();
+});
+
+test('admin switches to English and back to Czech', async () => {
+  await page.goto('/admin/vyroba');
+  const nav = page.getByRole('navigation', { name: 'Administrace' });
+  await expect(nav.getByRole('link', { name: 'Výrobní plán' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  const englishNav = page.getByRole('navigation', { name: 'Administration' });
+  await expect(englishNav.getByRole('link', { name: 'Production plan' })).toBeVisible();
+  await expect(englishNav.getByRole('link', { name: 'Reservations' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Production plan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  await page.goto('/admin/nastaveni');
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByText('A new call would now be handled by:')).toBeVisible();
+
+  await page.getByRole('button', { name: 'CZ', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nastavení', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Výrobní plán' })).toBeVisible();
 });

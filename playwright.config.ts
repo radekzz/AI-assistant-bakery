@@ -5,6 +5,7 @@
  * Exports E2E_DATABASE_URL (env E2E_DATABASE_URL or local default) and E2E_DEMO_PASSWORD.
  * Notes: Supabase Auth (local) is shared; the admin user comes from `npm run setup:admin`.
  * The fake AI keys only mark providers as configured; E2E tests never start a real AI call.
+ * The build goes to .next-e2e (NEXT_DIST_DIR) so it can run while `npm run start` serves the dev app from .next.
  */
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
@@ -19,6 +20,7 @@ export const E2E_DEMO_PASSWORD = 'e2e-demo-password';
 const appEnv = {
   ...(process.env as Record<string, string>),
   NODE_ENV: 'production',
+  NEXT_DIST_DIR: '.next-e2e',
   DATABASE_URL: E2E_DATABASE_URL,
   NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
   DEMO_ACCESS_ENABLED: 'true',

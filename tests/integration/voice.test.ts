@@ -10,7 +10,9 @@
  * explicit confirmation and repeated calls are idempotent, no disclosure without code and matching
  * phone with rate-limited guessing (after the limit even the correct pair is refused), and a full
  * turn model -> server-side tools -> reply.
- * start(clientKey, exclude?) starts a session with all client capabilities.
+ * Language: an English session remembers its locale and gets greeting_en; tools answer an English call with
+ * English product texts, allergens, messages and spelled codes, and the turn offers English tool descriptions.
+ * start(clientKey, exclude?, locale?) starts a session with all client capabilities.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
@@ -22,8 +24,8 @@ import { createReservation } from '@/modules/reservations/service';
 import { openDate, outbox, PRODUCT, reservationInput, resetDatabase } from './helpers';
 
 const allCapabilities = { microphone: true, speechRecognition: true, speechSynthesis: true, mediaRecorder: true, webrtc: true };
-const start = (clientKey: string, exclude: ('browser-gemini' | 'openai-pipeline' | 'openai-realtime')[] = []) =>
-  startVoiceSession({ capabilities: allCapabilities, exclude, clientKey });
+const start = (clientKey: string, exclude: ('browser-gemini' | 'openai-pipeline' | 'openai-realtime')[] = [], locale?: 'cs' | 'en') =>
+  startVoiceSession({ capabilities: allCapabilities, exclude, clientKey, locale });
 
 describe('voice session admission and budget', () => {
   beforeEach(resetDatabase);
@@ -202,5 +204,62 @@ describe('receptionist tools and agent turn (mocked LLM)', () => {
     expect(result.outcome?.kind).toBe('reservation_created');
     expect(seen).toEqual(['user', 'tool', 'tool']);
     expect(await outbox('reservation.created')).toHaveLength(1);
+  });
+});
+
+describe('voice call language', () => {
+  beforeEach(resetDatabase);
+
+  it('a Czech session is the default and greets with the Czech greeting', async () => {
+    const result = await start('visitor');
+    if (!result.ok) throw new Error('expected a session');
+    const [settings] = await db()<{ greeting: string }[]>`select greeting from voice_settings`;
+    expect(result.session).toMatchObject({ locale: 'cs', greeting: settings.greeting });
+    expect((await requireActiveSession(result.session.sessionId, 'visitor')).locale).toBe('cs');
+  });
+
+  it('an English session remembers its locale and returns greeting_en', async () => {
+    await db()`update voice_settings set greeting_en = 'Hello from the bakery.'`;
+    const result = await start('visitor', [], 'en');
+    if (!result.ok) throw new Error('expected a session');
+    expect(result.session).toMatchObject({ locale: 'en', greeting: 'Hello from the bakery.' });
+    const [row] = await db()<{ locale: string }[]>`select locale from voice_sessions where id = ${result.session.sessionId}`;
+    expect(row.locale).toBe('en');
+    expect((await requireActiveSession(result.session.sessionId, 'visitor')).locale).toBe('en');
+  });
+
+  it('tools answer an English call in English', async () => {
+    const date = await openDate(1);
+    const ctx = { sessionId: '00000000-0000-4000-8000-0000000000ba', now: new Date(), locale: 'en' as const };
+    const products = (await executeTool('getProducts', {}, ctx)).result;
+    expect(JSON.stringify(products)).toContain('Butter croissant');
+    const details = (await executeTool('getProductDetails', { productId: PRODUCT.croissant }, ctx)).result as { ok: true; data: { allergens: string[] } };
+    expect(details.data.allergens).toContain('Milk');
+    const created = await executeTool(
+      'createReservation',
+      { pickupDate: date, pickupTime: '09:00', items: [{ productId: PRODUCT.croissant, quantity: 1 }], customerName: 'Anna', customerPhone: '602123456', customerConfirmed: true },
+      ctx,
+    );
+    const data = (created.result as { ok: true; data: { code: string; codeSpoken: string; message: string } }).data;
+    expect(data.message).toBe('The reservation has been created.');
+    expect(data.codeSpoken.split(', ')).toHaveLength(6);
+    expect(data.codeSpoken).not.toMatch(/[áéíóú]|ká|kvé|iks/);
+    const missing = await executeTool('findReservation', { code: 'AAAAAA', phone: '777999999' }, ctx);
+    expect(missing.result).toMatchObject({ ok: false, error: { code: 'RESERVATION_NOT_FOUND', message: 'The reservation was not found.' } });
+  });
+
+  it('an English agent turn offers English tool descriptions and an English fallback', async () => {
+    let tools: { name: string; description: string }[] = [];
+    const llm: ChatLlm = {
+      model: 'mock-llm',
+      async complete(_system, _messages, offered) {
+        if (offered.length) tools = offered;
+        return { text: null, calls: [{ id: 'x', name: 'endCall', args: {} }], usage: { inputTokens: 1, cachedTokens: 0, outputTokens: 1 } };
+      },
+    };
+    const result = await runAgentTurn({ llm, instructions: 'test', history: [], userText: 'Bye', ctx: { sessionId: '00000000-0000-4000-8000-0000000000bb', now: new Date(), locale: 'en' } });
+    expect(tools.find((t) => t.name === 'endCall')?.description).toBe('Ends the call after saying goodbye.');
+    expect(result.reply).toBe('I am sorry, that did not work just now. You can also make a reservation online on our website.');
+    expect(result.endCall).toBe(true);
   });
 });

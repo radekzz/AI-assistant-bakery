@@ -3,11 +3,13 @@
  * stored encrypted and never exposed in the admin view, an empty field keeps the stored password
  * and it can be cleared, host and sender are required when enabled, encryption is authenticated
  * (tampering detected), and a password encrypted with another key (APP_SECRET rotation) does not
- * break anything; the customer-facing check does not decrypt, so it cannot fail.
+ * break anything; the customer-facing check does not decrypt, so it cannot fail, and the admin gets a translatable
+ * MailError. Validation messages are translatable texts.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
-import { decryptSecret, effectiveMailConfig, encryptSecret, getMailSettingsView, mailSettingsInputSchema, updateMailSettings } from '@/modules/mail/settings';
+import { localize } from '@/i18n/server-text';
+import { decryptSecret, effectiveMailConfig, MailError, encryptSecret, getMailSettingsView, mailSettingsInputSchema, updateMailSettings } from '@/modules/mail/settings';
 
 const input = (overrides: Record<string, unknown> = {}) =>
   mailSettingsInputSchema.parse({ enabled: true, host: 'smtp.example.cz', port: 587, secure: false, username: 'pekarna', password: 's3cret-pass', fromAddress: 'Pekárna <rezervace@example.cz>', ...overrides });
@@ -47,7 +49,9 @@ describe('mail settings (admin SMTP)', () => {
 
   it('requires a host and a sender when enabled, and turns off cleanly', async () => {
     expect(mailSettingsInputSchema.safeParse({ enabled: true, host: '', port: 587, secure: false, username: '', fromAddress: 'a@b.cz' }).success).toBe(false);
-    expect(mailSettingsInputSchema.safeParse({ enabled: true, host: 'smtp.x', port: 587, secure: false, username: '', fromAddress: '' }).success).toBe(false);
+    const missingSender = mailSettingsInputSchema.safeParse({ enabled: true, host: 'smtp.x', port: 587, secure: false, username: '', fromAddress: '' });
+    expect(missingSender.success).toBe(false);
+    expect(localize(missingSender.error!.issues[0].message, 'en')).toBe('Enter the sender address, e.g. Bakery <reservations@your-domain.com>.');
     await updateMailSettings(input());
     await updateMailSettings(input({ enabled: false }));
     expect(await effectiveMailConfig()).toBeNull();
@@ -70,5 +74,8 @@ describe('mail settings (admin SMTP)', () => {
     const view = await getMailSettingsView();
     expect(view).toMatchObject({ active: true, passwordUnreadable: true });
     await expect(effectiveMailConfig()).rejects.toThrow(/nejde dešifrovat/);
+    const error = await effectiveMailConfig().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MailError);
+    expect(localize((error as MailError).text, 'en')).toBe('The stored SMTP password cannot be decrypted (APP_SECRET has changed). Enter it again in Settings.');
   });
 });

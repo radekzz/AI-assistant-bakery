@@ -2,20 +2,26 @@
  * Product persistence; every write enqueues product events through the transactional outbox.
  * - mapProduct(row): DB row to Product.
  * - listAvailableProducts(sql?): products customers can reserve. listProductsForAdmin({ includeArchived }), getProduct(id, sql?).
- * - createProduct(input): inserts a product, returns its id (duplicate name -> VALIDATION_ERROR).
- * - updateProduct(id, input, now?): updates a product; refuses lowering capacity below already reserved future quantities
+ * - createProduct(input): inserts a product incl. its translations (products.translations), returns its id
+ *   (duplicate name -> VALIDATION_ERROR).
+ * - updateProduct(id, input, now?): updates a product incl. its translations (replaced as a whole; left out = kept); refuses lowering capacity below already reserved future quantities
  *   (CAPACITY_BELOW_RESERVED). It takes the same product row lock as reservations, so a capacity decrease and a concurrent
  *   reservation cannot both succeed beyond capacity. Emits buffer/capacity events when those changed.
+ * - productNames(locale): Map productId -> name in the locale for every product (archived too; the Czech name when it
+ *   has no translation); empty for 'cs', so Czech pages keep the snapshot names. Snapshot names are shown in other
+ *   languages only for products deleted from the database.
  * - setProductArchived(id, archived): archived products disappear from the catalog; existing reservations keep their snapshots.
  */
 import 'server-only';
 import { db, type Sql } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { tx } from '@/i18n/server-text';
 import { localDateOf } from '@/lib/time';
+import type { Locale } from '@/i18n/config';
 import { enqueueEvent } from '@/events/outbox';
 import { publishAfterCommit } from '@/events/publisher';
 import { getBakerySettings } from '@/modules/settings/repository';
-import type { Allergen, Product, ProductInput } from './types';
+import { localizeProduct, type Allergen, type Product, type ProductInput, type ProductTranslations } from './types';
 
 interface ProductRow {
   id: string;
@@ -32,6 +38,7 @@ interface ProductRow {
   buffer_value: number;
   buffer_minimum: number;
   sort_order: number;
+  translations: ProductTranslations | null;
 }
 
 export function mapProduct(row: ProductRow): Product {
@@ -50,6 +57,7 @@ export function mapProduct(row: ProductRow): Product {
     bufferValue: row.buffer_value,
     bufferMinimum: row.buffer_minimum,
     sortOrder: row.sort_order,
+    translations: row.translations ?? {},
   };
 }
 
@@ -76,10 +84,10 @@ export async function createProduct(input: ProductInput): Promise<string> {
   const { id, eventId } = await db().begin(async (sql) => {
     const [row] = await sql<{ id: string }[]>`
       insert into products (name, description, price_minor, image_url, ingredients, allergens, is_active,
-                            daily_capacity, buffer_type, buffer_value, buffer_minimum, sort_order)
+                            daily_capacity, buffer_type, buffer_value, buffer_minimum, sort_order, translations)
       values (${input.name}, ${input.description}, ${input.priceMinor}, ${input.imageUrl}, ${input.ingredients},
               ${input.allergens}::text[], ${input.isActive}, ${input.dailyCapacity}, ${input.bufferType},
-              ${input.bufferValue}, ${input.bufferMinimum}, ${input.sortOrder})
+              ${input.bufferValue}, ${input.bufferMinimum}, ${input.sortOrder}, ${sql.json(input.translations ?? {})})
       returning id`.catch(rethrowUniqueName);
     const eventId = await enqueueEvent(sql, 'product.updated', { productId: row.id });
     return { id: row.id, eventId };
@@ -115,7 +123,7 @@ export async function updateProduct(id: string, input: ProductInput, now = new D
         image_url = ${input.imageUrl}, ingredients = ${input.ingredients}, allergens = ${input.allergens}::text[],
         is_active = ${input.isActive}, daily_capacity = ${input.dailyCapacity}, buffer_type = ${input.bufferType},
         buffer_value = ${input.bufferValue}, buffer_minimum = ${input.bufferMinimum}, sort_order = ${input.sortOrder},
-        updated_at = now()
+        translations = ${input.translations === undefined ? sql`translations` : sql.json(input.translations)}, updated_at = now()
       where id = ${id}`.catch(rethrowUniqueName);
 
     const ids = [await enqueueEvent(sql, 'product.updated', { productId: id })];
@@ -143,7 +151,13 @@ export async function setProductArchived(id: string, archived: boolean): Promise
 
 function rethrowUniqueName(error: unknown): never {
   if ((error as { code?: string }).code === '23505') {
-    throw new AppError('VALIDATION_ERROR', 'Produkt se stejným názvem už existuje.');
+    throw new AppError('VALIDATION_ERROR', tx('validation.productNameTaken'));
   }
   throw error;
+}
+
+export async function productNames(locale: Locale): Promise<Map<string, string>> {
+  if (locale === 'cs') return new Map();
+  const rows = await db()<ProductRow[]>`select * from products`;
+  return new Map(rows.map((row) => [row.id, localizeProduct(mapProduct(row), locale).name]));
 }

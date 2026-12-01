@@ -1,7 +1,8 @@
 /**
  * Voice settings (voice_settings, single row id = 1) and per-provider settings (voice_providers).
  *
- * - getVoiceSettings(sql?): global voice settings (enabled, preferred provider, fallback, greeting, limits, budgets).
+ * - getVoiceSettings(sql?): global voice settings (enabled, preferred provider, fallback, greeting (Czech) and greetingEn
+ *   (English), limits, budgets).
  * - getVoiceProviders(sql?): provider settings ordered by priority; estimatedPerMinuteMicros is a conservative price
  *   estimate per minute, a call reserves it x max call minutes.
  * - voiceSettingsInputSchema / VoiceSettingsInput: validated admin form input.
@@ -13,12 +14,14 @@ import 'server-only';
 import { z } from 'zod';
 import { db, type Sql } from '@/lib/db';
 import { voiceProviderIds, type VoiceProviderId } from '../types';
+import { tx } from '@/i18n/server-text';
 
 export interface VoiceSettings {
   receptionistEnabled: boolean;
   preferredProvider: VoiceProviderId;
   autoFallback: boolean;
   greeting: string;
+  greetingEn: string;
   maxCallSeconds: number;
   inactivitySeconds: number;
   globalDailyBudgetMicros: number;
@@ -47,6 +50,7 @@ export async function getVoiceSettings(sql: Sql = db()): Promise<VoiceSettings> 
     preferredProvider: r.preferred_provider as VoiceProviderId,
     autoFallback: r.auto_fallback as boolean,
     greeting: r.greeting as string,
+    greetingEn: r.greeting_en as string,
     maxCallSeconds: r.max_call_seconds as number,
     inactivitySeconds: r.inactivity_seconds as number,
     globalDailyBudgetMicros: Number(r.global_daily_budget_micros),
@@ -78,6 +82,7 @@ export const voiceSettingsInputSchema = z.object({
   preferredProvider: z.enum(voiceProviderIds),
   autoFallback: z.boolean(),
   greeting: z.string().trim().min(1).max(300),
+  greetingEn: z.string().trim().min(1).max(300),
   maxCallSeconds: z.coerce.number().int().min(30).max(900),
   inactivitySeconds: z.coerce.number().int().min(10).max(300),
   globalDailyBudgetMicros: micros,
@@ -96,7 +101,7 @@ export const voiceSettingsInputSchema = z.object({
       }),
     )
     .length(voiceProviderIds.length)
-    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'Duplicitní provider'),
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, tx('voice.duplicateProvider')),
 });
 
 export type VoiceSettingsInput = z.infer<typeof voiceSettingsInputSchema>;
@@ -113,7 +118,7 @@ export async function updateVoiceSettings(input: VoiceSettingsInput): Promise<vo
     await sql`
       update voice_settings set
         receptionist_enabled = ${input.receptionistEnabled}, preferred_provider = ${input.preferredProvider},
-        auto_fallback = ${input.autoFallback}, greeting = ${input.greeting}, max_call_seconds = ${input.maxCallSeconds},
+        auto_fallback = ${input.autoFallback}, greeting = ${input.greeting}, greeting_en = ${input.greetingEn}, max_call_seconds = ${input.maxCallSeconds},
         inactivity_seconds = ${input.inactivitySeconds}, global_daily_budget_micros = ${input.globalDailyBudgetMicros},
         global_monthly_budget_micros = ${input.globalMonthlyBudgetMicros}, fallback_threshold_percent = ${input.fallbackThresholdPercent},
         max_concurrent_calls = ${input.maxConcurrentCalls}, max_daily_paid_calls = ${input.maxDailyPaidCalls}, updated_at = now()

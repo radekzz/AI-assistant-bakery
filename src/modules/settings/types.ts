@@ -4,16 +4,19 @@
  * - cutoffModes / CutoffMode: previous_closing = closing time of the last open day before pickup; fixed = days before + time.
  * - BakerySettings: effective settings (cutoffTime is 'HH:MM').
  * - bakerySettingsInputSchema / BakerySettingsInput: admin form input.
- * - weekdayLabels: Czech weekday names.
+ * - weekdayLabelsByLocale / weekdayLabel(day, locale = 'cs'): weekday names per UI language; weekdayLabels is the Czech map.
+ * Messages are translatable texts (tx keys).
  */
 import { z } from 'zod';
+import { defaultLocale, type Locale } from '@/i18n/config';
+import { tx } from '@/i18n/server-text';
 import type { LocalDate } from '@/lib/time';
 
-const timeString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Čas ve formátu HH:MM');
+const timeString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, tx('validation.timeFormat'));
 
 export const dayHoursSchema = z
   .object({ open: timeString, close: timeString })
-  .refine((value) => value.open < value.close, 'Otevírací čas musí být před zavíracím.')
+  .refine((value) => value.open < value.close, tx('validation.openBeforeClose'))
   .nullable();
 
 export const openingHoursSchema = z.object({
@@ -66,3 +69,10 @@ export const weekdayLabels: Record<keyof OpeningHours, string> = {
   '6': 'Sobota',
   '7': 'Neděle',
 };
+
+export const weekdayLabelsByLocale: Record<Locale, Record<keyof OpeningHours, string>> = {
+  cs: weekdayLabels,
+  en: { '1': 'Monday', '2': 'Tuesday', '3': 'Wednesday', '4': 'Thursday', '5': 'Friday', '6': 'Saturday', '7': 'Sunday' },
+};
+
+export const weekdayLabel = (day: keyof OpeningHours, locale: Locale = defaultLocale): string => weekdayLabelsByLocale[locale][day];

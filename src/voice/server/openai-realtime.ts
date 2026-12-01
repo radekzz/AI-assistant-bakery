@@ -1,8 +1,9 @@
 /**
  * Premium provider (openai-realtime) using the WebRTC "unified interface".
  *
- * - createRealtimeCall(offerSdp, instructions): forwards the browser's SDP offer together with the session config
- *   (instructions, tools, voice, semantic VAD) and returns the answer SDP and the call id.
+ * - createRealtimeCall(offerSdp, instructions, locale = 'cs'): forwards the browser's SDP offer together with the
+ *   session config (instructions, tools described in the locale, voice, semantic VAD) and returns the answer SDP and
+ *   the call id.
  * - hangupRealtimeCall(callId): ends a call server-side; never throws (best effort, the session is settled anyway).
  *
  * Notes: no API key or ephemeral credential ever reaches the browser, and the server learns the call id, so it can
@@ -10,13 +11,14 @@
  * Without a call id the server could not enforce the duration limit, so the call is refused.
  */
 import 'server-only';
+import { defaultLocale, type Locale } from '@/i18n/config';
 import { env } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import { log } from '@/lib/log';
 import { MAX_OUTPUT_TOKENS } from '@/agents/receptionist/guardrails';
 import { toolDefinitions } from '@/agents/receptionist/tools';
 
-export async function createRealtimeCall(offerSdp: string, instructions: string): Promise<{ answerSdp: string; callId: string }> {
+export async function createRealtimeCall(offerSdp: string, instructions: string, locale: Locale = defaultLocale): Promise<{ answerSdp: string; callId: string }> {
   const { OPENAI_API_KEY, OPENAI_REALTIME_MODEL, OPENAI_REALTIME_VOICE } = env();
   if (!OPENAI_API_KEY) throw new AppError('NO_PROVIDER_AVAILABLE');
 
@@ -24,7 +26,7 @@ export async function createRealtimeCall(offerSdp: string, instructions: string)
     type: 'realtime',
     model: OPENAI_REALTIME_MODEL,
     instructions,
-    tools: toolDefinitions().map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters })),
+    tools: toolDefinitions(locale).map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.parameters })),
     tool_choice: 'auto',
     max_output_tokens: MAX_OUTPUT_TOKENS,
     audio: {

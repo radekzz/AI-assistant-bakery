@@ -173,7 +173,7 @@ Event envelope: `{ id, type, version, occurredAt, correlationId, payload }`. The
 | `reservation.created / updated / cancelled` | Reservation Service | Production Planner |
 | `reservation.created` | Reservation Service | Confirmation e-mail (separate function, so a mail outage never delays planning; `confirmation_email_sent_at` prevents duplicates on replay) |
 | `product.updated`, `production.buffer.updated`, `production.capacity.updated` | Products | Production Planner (whole horizon) |
-| `production.recalculation.requested` | Settings save, admin "Přepočítat" | Production Planner |
+| `production.recalculation.requested` | Settings save, admin "Recalculate" | Production Planner |
 | `day.started` | midnight cron | Production Planner: final calculation and close of today, new horizon day |
 | `production.plan.updated` | Planner | operational record (admin refresh goes through Realtime on `production_plans`) |
 | `voice.call.started` | Session admission | Watchdog (server-side maximum duration) |
@@ -249,7 +249,7 @@ Deliberate simplifications compared with the suggested tables:
 
 Conventions:
 
-- Money is stored as integers: CZK in haléře, AI cost in micro-USD.
+- Money is stored as integers: CZK in haléř (1/100 CZK), AI cost in micro-USD.
 - Timestamps are `timestamptz` (UTC). Business dates (`pickup_date`, `plan_date`) are bakery-local `date`.
 
 ## 13. Realtime updates
@@ -307,7 +307,7 @@ CSRF:
 | AI provider down or not configured | Router skips it. An initialization failure marks it unavailable for 5 minutes and the next provider is tried. At the end of the chain, the online reservation is offered |
 | Call dropped or browser closed | `keepalive` end request. Otherwise the watchdog and sweeper settle the session (and hang up realtime) |
 | Realtime down | The admin polls every 60 s |
-| Missing optional env | That provider shows "Chybí API klíč"; the rest works |
+| Missing optional env | That provider shows "missing API key" in the admin; the rest works |
 
 Errors are structured JSON logs without personal data. Clients receive stable error codes with Czech messages (`lib/errors.ts`).
 

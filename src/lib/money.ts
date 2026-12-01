@@ -1,13 +1,15 @@
 /**
  * Money helpers. CZK prices are integers in haléře; AI costs are integers in micro-USD. No floats in accounting.
- * - formatCzk(minor): formats haléře as CZK.
- * - MICROS_PER_USD, formatUsdMicros(micros): micro-USD constant and formatter.
+ * - formatCzk(minor, locale = 'cs'): formats haléře as CZK in the locale's number format.
+ * - MICROS_PER_USD, formatUsdMicros(micros, locale = 'cs'): micro-USD constant and formatter.
  * - parseUsdToMicros(value): parses a decimal USD string ("1.25") into integer micros without float arithmetic; null if invalid.
  * - microsToUsdString(micros): integer micros back to a plain decimal USD string.
  */
-export function formatCzk(minor: number): string {
+import { defaultLocale, intlLocale, type Locale } from '@/i18n/config';
+
+export function formatCzk(minor: number, locale: Locale = defaultLocale): string {
   const whole = minor / 100;
-  return new Intl.NumberFormat('cs-CZ', {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: 'currency',
     currency: 'CZK',
     minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
@@ -17,8 +19,8 @@ export function formatCzk(minor: number): string {
 
 export const MICROS_PER_USD = 1_000_000;
 
-export function formatUsdMicros(micros: number): string {
-  return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(
+export function formatUsdMicros(micros: number, locale: Locale = defaultLocale): string {
+  return new Intl.NumberFormat(intlLocale(locale), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(
     micros / MICROS_PER_USD,
   );
 }

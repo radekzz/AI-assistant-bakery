@@ -7,13 +7,29 @@
  * - mailEnabled(): whether e-mails are sent; never decrypts, so it cannot fail on a bad stored secret.
  * - getMailSettingsView(): view for the admin page (an invalid SMTP_URL is shown as unreadable instead of crashing).
  * - updateMailSettings(input): saves the admin settings.
- * - effectiveMailConfig(): transport config and from address for the mailer, or null when e-mail is off. Server only.
+ * - effectiveMailConfig(): transport config and from address for the mailer, or null when e-mail is off; throws MailError when
+ *   the stored password cannot be decrypted. Server only.
+ * - MailError(key, vars?): e-mail failure; text is the translatable text (tx key, resolve with localize(error.text, locale)),
+ *   message is 'E-mail: ' + the Czech text with a lower-case first letter (for logs and callers matching the prefix).
+ * - Messages are translatable texts (tx keys); an invalid SMTP_URL is shown as host tx('validation.smtpUrlInvalid').
  */
 import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { env } from '@/lib/env';
+import { textFor, tx, type ServerTextKey } from '@/i18n/server-text';
+
+export class MailError extends Error {
+  readonly text: string;
+
+  constructor(key: ServerTextKey, vars?: Record<string, string | number>) {
+    const czech = textFor(key, 'cs', vars);
+    super(`E-mail: ${czech.charAt(0).toLowerCase()}${czech.slice(1)}`);
+    this.name = 'MailError';
+    this.text = tx(key, vars);
+  }
+}
 
 export interface MailSettingsView {
   source: 'env' | 'admin';
@@ -37,8 +53,8 @@ export const mailSettingsInputSchema = z.object({
   password: z.string().max(500).default(''),
   clearPassword: z.boolean().default(false),
   fromAddress: z.string().trim().max(320),
-}).refine((v) => !v.enabled || v.host.length > 0, { message: 'Zadejte SMTP server.', path: ['host'] })
-  .refine((v) => !v.enabled || v.fromAddress.includes('@'), { message: 'Zadejte adresu odesílatele, např. Pekárna <rezervace@vase-domena.cz>.', path: ['fromAddress'] });
+}).refine((v) => !v.enabled || v.host.length > 0, { message: tx('validation.smtpHostRequired'), path: ['host'] })
+  .refine((v) => !v.enabled || v.fromAddress.includes('@'), { message: tx('validation.mailFromRequired'), path: ['fromAddress'] });
 
 export type MailSettingsInput = z.infer<typeof mailSettingsInputSchema>;
 
@@ -99,7 +115,7 @@ export async function getMailSettingsView(): Promise<MailSettingsView> {
     return {
       source: 'env',
       enabled: true,
-      host: url?.hostname ?? '(neplatné SMTP_URL)',
+      host: url?.hostname ?? tx('validation.smtpUrlInvalid'),
       port: Number(url?.port || (url?.protocol === 'smtps:' ? 465 : 587)),
       secure: url?.protocol === 'smtps:',
       username: url ? decodeURIComponent(url.username) : '',
@@ -144,7 +160,7 @@ export async function effectiveMailConfig(): Promise<{ transport: string | Recor
     try {
       pass = decryptSecret(row.password_encrypted);
     } catch {
-      throw new Error('E-mail: uložené heslo k SMTP nejde dešifrovat (změnil se APP_SECRET). Zadejte ho v Nastavení znovu.');
+      throw new MailError('validation.smtpPasswordUnreadable');
     }
   }
   return {

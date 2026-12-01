@@ -1,6 +1,7 @@
 /**
  * Admin production plan page at `/admin/vyroba`.
- * ProductionPlanPage({ searchParams }) - authorizes the admin and shows the plan for `searchParams.date` (default: the current production date, i.e. the pickup day the bakery is baking for now, overnight for the next day): quick date links, date picker, recalculate/print buttons, capacity warnings and per-product reserved / buffer / manual adjustment / total.
+ * generateMetadata() - localized page title.
+ * ProductionPlanPage({ searchParams }) - authorizes the admin and shows the plan for `searchParams.date` (default: the current production date, i.e. the pickup day the bakery is baking for now, overnight for the next day): quick date links, date picker, recalculate/print buttons, capacity warnings and per-product reserved / buffer / manual adjustment / total, in the UI language.
  * Notes: defense in depth, every admin page authorizes itself, not only the layout. Only the first quick link pointing to the shown date is highlighted (current may equal today/tomorrow).
  */
 import { requireAdminPage } from "@/modules/auth/admin";
@@ -22,9 +23,11 @@ import {
   isLocalDate,
   localDateOf,
 } from "@/lib/time";
+import { getMessages } from "@/i18n/server";
 import { getPlan } from "@/modules/production/planner";
 import { hoursFor, productionDate } from "@/modules/reservations/rules";
 import { getBakerySettings } from "@/modules/settings/repository";
+import { productNames } from "@/modules/products/repository";
 import {
   DatePicker,
   ManualAdjustment,
@@ -32,12 +35,16 @@ import {
   RecalculateButton,
 } from "./plan-controls";
 
-export const metadata: Metadata = { title: "Výrobní plán" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getMessages()).m.admin.meta.plan };
+}
 
 export default async function ProductionPlanPage({
   searchParams,
 }: PageProps<"/admin/vyroba">) {
   await requireAdminPage();
+  const { locale, m } = await getMessages();
+  const t = m.admin.plan;
   const settings = await getBakerySettings();
   const params = await searchParams;
   const now = new Date();
@@ -49,6 +56,7 @@ export default async function ProductionPlanPage({
       : current;
   const tomorrow = addDays(today, 1);
   const plan = await getPlan(date);
+  const names = await productNames(locale);
   const open = Boolean(hoursFor(date, settings));
   const limited = plan.lines.filter(
     (l) => l.capacityLimited || l.finalQuantity > l.capacity,
@@ -58,14 +66,17 @@ export default async function ProductionPlanPage({
   return (
     <div>
       <PageHeader
-        title="Výrobní plán"
-        description={`Pečení pro vyzvednutí: ${formatLocalDate(date)}${date === current ? " (aktuální výroba)" : ""}`}
+        title={t.title}
+        description={t.description(
+          formatLocalDate(date, locale),
+          date === current,
+        )}
         actions={
           <>
             {[
-              { label: "Aktuální výroba", target: current },
-              { label: "Dnes", target: today },
-              { label: "Zítra", target: tomorrow },
+              { label: t.current, target: current },
+              { label: t.today, target: today },
+              { label: t.tomorrow, target: tomorrow },
             ].map(({ label, target }, index, links) => {
               const selected =
                 date === target &&
@@ -100,14 +111,19 @@ export default async function ProductionPlanPage({
 
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-muted">
         {plan.closedAt ? (
-          <Badge tone="neutral">Uzavřeno po uzávěrce rezervací</Badge>
+          <Badge tone="neutral">{t.closed}</Badge>
         ) : (
-          <Badge tone="success">Otevřeno – přepočítává se automaticky</Badge>
+          <Badge tone="success">{t.open}</Badge>
         )}
         {plan.recalculatedAt && (
           <span>
-            Poslední přepočet:{" "}
-            {formatDateTime(plan.recalculatedAt, settings.timezone, true)}
+            {t.lastRecalculated}{" "}
+            {formatDateTime(
+              plan.recalculatedAt,
+              settings.timezone,
+              true,
+              locale,
+            )}
           </span>
         )}
       </div>
@@ -117,45 +133,43 @@ export default async function ProductionPlanPage({
           <Alert tone="warning">
             <span className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              Omezená kapacita: {limited.map((l) => l.productName).join(", ")}.
-              Rezervace jsou zachovány, rezerva pro volný prodej je snížena.
+              {t.limited(limited.map((l) => names.get(l.productId) ?? l.productName).join(", "))}
             </span>
           </Alert>
         </div>
       )}
 
       {!open ? (
-        <EmptyState>V tento den má pekárna zavřeno.</EmptyState>
+        <EmptyState>{t.bakeryClosed}</EmptyState>
       ) : plan.lines.length === 0 ? (
-        <EmptyState>
-          Plán pro tento den zatím nebyl spočítán. Spustí se automaticky s první
-          rezervací, nebo použijte „Přepočítat“.
-        </EmptyState>
+        <EmptyState>{t.notCalculated}</EmptyState>
       ) : (
         <Card className="print-plain overflow-x-auto p-0">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b border-line text-left text-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Produkt</th>
+                <th className="px-4 py-3 font-medium">{t.product}</th>
                 <th className="px-4 py-3 text-right font-medium">
-                  Rezervováno
+                  {t.reserved}
                 </th>
                 <th className="px-4 py-3 text-right font-medium">
-                  Vypočtená rezerva
+                  {t.buffer}
                 </th>
                 <th className="px-4 py-3 text-right font-medium">
-                  Ruční korekce
+                  {t.adjustment}
                 </th>
                 <th className="px-4 py-3 text-right font-medium">
-                  Upéct celkem
+                  {t.total}
                 </th>
-                <th className="px-4 py-3 text-right font-medium">Kapacita</th>
+                <th className="px-4 py-3 text-right font-medium">
+                  {t.capacity}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {plan.lines.map((l) => (
                 <tr key={l.productId}>
-                  <td className="px-4 py-3 font-medium">{l.productName}</td>
+                  <td className="px-4 py-3 font-medium">{names.get(l.productId) ?? l.productName}</td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {l.reserved}
                   </td>
@@ -163,7 +177,7 @@ export default async function ProductionPlanPage({
                     {l.appliedBuffer}
                     {l.appliedBuffer < l.calculatedBuffer && (
                       <span className="ml-1 text-xs text-warning">
-                        (z {l.calculatedBuffer})
+                        {t.bufferFrom(l.calculatedBuffer)}
                       </span>
                     )}
                   </td>
@@ -182,11 +196,11 @@ export default async function ProductionPlanPage({
                     {(l.capacityLimited || l.finalQuantity > l.capacity) && (
                       <span
                         className="ml-1 text-warning"
-                        title="Kapacita nestačí"
+                        title={t.capacityShort}
                       >
                         <AlertTriangle
                           className="inline size-3.5"
-                          aria-label="Kapacita nestačí"
+                          aria-label={t.capacityShort}
                         />
                       </span>
                     )}
@@ -197,7 +211,7 @@ export default async function ProductionPlanPage({
             <tfoot className="border-t border-line">
               <tr>
                 <td className="px-4 py-3 font-medium" colSpan={4}>
-                  Celkem kusů
+                  {t.totalPieces}
                 </td>
                 <td className="px-4 py-3 text-right text-base font-semibold tabular-nums">
                   {total}
@@ -209,8 +223,7 @@ export default async function ProductionPlanPage({
         </Card>
       )}
       <p className="no-print mt-4 text-xs text-muted">
-        Upéct celkem = rezervováno + rezerva pro volný prodej (omezená
-        kapacitou) + ruční korekce. Nikdy méně, než je rezervováno.
+        {t.formula}
       </p>
     </div>
   );

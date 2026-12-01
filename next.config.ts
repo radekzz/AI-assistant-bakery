@@ -5,6 +5,8 @@
  * Notes: Cache Components stay off because nearly every page shows live operational data.
  * The body limit exists for product photo uploads (<= 2 MB, validated in the action).
  * `agentRules: false` stops `next dev` from injecting its rules block into agents.md.
+ * NEXT_DIST_DIR lets the E2E suite build into its own folder (.next-e2e): a `next build` into the shared .next
+ * while `next dev` runs made the dev server reload the page in an endless loop (2026-12-01).
  */
 import type { NextConfig } from 'next';
 
@@ -17,6 +19,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   turbopack: {
     rules: {
       '*.css': {

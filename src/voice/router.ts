@@ -1,7 +1,6 @@
 /**
  * Voice Provider Router: deterministic choice of the provider for a new call.
  *
- * - skipReasonLabels: Czech admin labels for each SkipReason.
  * - orderCandidates(candidates, preferred): preferred provider first, then by configured priority.
  * - skipReason(candidate, input): why a candidate cannot take the call (excluded, disabled, not configured,
  *   unsupported by the browser, temporarily unavailable, budget, paid-call limit), or null.
@@ -24,17 +23,6 @@ export type SkipReason =
   | 'budget_exhausted'
   | 'budget_threshold'
   | 'operational_limit';
-
-export const skipReasonLabels: Record<SkipReason, string> = {
-  excluded: 'Selhalo spojení v tomto hovoru',
-  disabled: 'Vypnuto',
-  not_configured: 'Chybí konfigurace (API klíč)',
-  unsupported_client: 'Nepodporováno prohlížečem',
-  temporarily_unavailable: 'Dočasně nedostupné po chybě',
-  budget_exhausted: 'Vyčerpaný rozpočet',
-  budget_threshold: 'Rozpočet nad prahem pro fallback',
-  operational_limit: 'Dosažen denní limit placených hovorů',
-};
 
 export interface ProviderCandidate {
   id: VoiceProviderId;

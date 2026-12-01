@@ -1,6 +1,7 @@
 /**
  * Client form for AI receptionist settings on `/admin/nastaveni`.
- * VoiceSettingsForm({ settings, providers }) - edits on/off, preferred provider, fallback, greeting, call limits, global budgets and the ordered provider list (enabled, daily/monthly limit, per-minute estimate in USD); saves via saveVoiceSettingsAction, resets a provider via resetProviderAction.
+ * VoiceSettingsForm({ settings, providers }) - edits on/off, preferred provider, fallback, Czech and English greeting (greeting / greetingEn), call limits, global budgets and the ordered provider list (enabled, daily/monthly limit, per-minute estimate in USD); saves via saveVoiceSettingsAction, resets a provider via resetProviderAction.
+ * Texts and provider labels follow the UI language (useI18n).
  * ReservationNote({ estimate, daily, globalDaily, maxCallSeconds }) - shows how much budget one call reserves and warns when that can never fit a daily limit.
  */
 'use client';
@@ -8,9 +9,11 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from '@/components/ui';
+import { useI18n } from '@/i18n/client';
+import { intlLocale } from '@/i18n/config';
 import { microsToUsdString, parseUsdToMicros } from '@/lib/money';
 import { callReservationMicros } from '@/voice/budget';
-import { voiceProviderLabels, type VoiceProviderId } from '@/voice/types';
+import type { VoiceProviderId } from '@/voice/types';
 import { resetProviderAction, saveVoiceSettingsAction } from '../../actions';
 
 interface ProviderRow {
@@ -30,6 +33,7 @@ interface Settings {
   preferredProvider: VoiceProviderId;
   autoFallback: boolean;
   greeting: string;
+  greetingEn: string;
   maxCallSeconds: number;
   inactivitySeconds: number;
   globalDailyBudgetMicros: number;
@@ -43,6 +47,9 @@ type UsdRow = Omit<ProviderRow, 'dailyBudgetMicros' | 'monthlyBudgetMicros' | 'e
 
 export function VoiceSettingsForm({ settings, providers }: { settings: Settings; providers: ProviderRow[] }) {
   const router = useRouter();
+  const { locale, m } = useI18n();
+  const t = m.admin.voice;
+  const voiceProviderLabels = m.admin.labels.provider;
   const [rows, setRows] = useState<UsdRow[]>(
     providers.map((p) => ({ ...p, daily: microsToUsdString(p.dailyBudgetMicros), monthly: microsToUsdString(p.monthlyBudgetMicros), estimate: microsToUsdString(p.estimatedPerMinuteMicros) })),
   );
@@ -70,6 +77,7 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
       preferredProvider: value('preferredProvider'),
       autoFallback: form.get('autoFallback') === 'on',
       greeting: value('greeting'),
+      greetingEn: value('greetingEn'),
       maxCallSeconds: value('maxCallSeconds'),
       inactivitySeconds: value('inactivitySeconds'),
       globalDailyBudgetMicros: usd(value('globalDaily')),
@@ -81,7 +89,7 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
     };
     start(async () => {
       const result = await saveVoiceSettingsAction(payload);
-      setMessage(result.ok ? { tone: 'success', text: 'Uloženo. Změny platí pro nové hovory.' } : { tone: 'danger', text: result.error.message });
+      setMessage(result.ok ? { tone: 'success', text: t.saved } : { tone: 'danger', text: result.error.message });
       router.refresh();
     });
   }
@@ -91,9 +99,9 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
       <Card className="grid gap-4 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
           <input type="checkbox" name="receptionistEnabled" defaultChecked={settings.receptionistEnabled} className="size-4 accent-accent" />
-          AI recepční je zapnutá
+          {t.enabled}
         </label>
-        <Field label="Preferovaný provider" htmlFor="preferredProvider" hint="Zkouší se jako první, další podle pořadí níže.">
+        <Field label={t.preferred} htmlFor="preferredProvider" hint={t.preferredHint}>
           <Select id="preferredProvider" name="preferredProvider" defaultValue={settings.preferredProvider}>
             {rows.map((r) => (
               <option key={r.id} value={r.id}>
@@ -104,31 +112,36 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
         </Field>
         <label className="flex min-h-10 items-center gap-2 self-start text-sm sm:mt-[1.625rem]">
           <input type="checkbox" name="autoFallback" defaultChecked={settings.autoFallback} className="size-4 accent-accent" />
-          Automatický fallback na další provider
+          {t.autoFallback}
         </label>
         <div className="sm:col-span-2">
-          <Field label="Pozdrav" htmlFor="greeting">
+          <Field label={t.greeting} htmlFor="greeting">
             <Textarea id="greeting" name="greeting" defaultValue={settings.greeting} maxLength={300} />
           </Field>
         </div>
-        <Field label="Max. délka hovoru (s)" htmlFor="maxCallSeconds" hint="30–900 s, např. 300 s = 5 minut. Platí pro nové hovory.">
+        <div className="sm:col-span-2">
+          <Field label={t.greetingEn} htmlFor="greetingEn" hint={t.greetingEnHint}>
+            <Textarea id="greetingEn" name="greetingEn" lang="en" defaultValue={settings.greetingEn} maxLength={300} />
+          </Field>
+        </div>
+        <Field label={t.maxCall} htmlFor="maxCallSeconds" hint={t.maxCallHint}>
           <Input id="maxCallSeconds" name="maxCallSeconds" inputMode="numeric" value={maxCallSeconds} onChange={(e) => setMaxCallSeconds(e.target.value)} />
         </Field>
-        <Field label="Ukončení při nečinnosti (s)" htmlFor="inactivitySeconds">
+        <Field label={t.inactivity} htmlFor="inactivitySeconds">
           <Input id="inactivitySeconds" name="inactivitySeconds" inputMode="numeric" defaultValue={settings.inactivitySeconds} />
         </Field>
       </Card>
 
       <Card className="space-y-3">
-        <h3 className="font-semibold">Provideři a pořadí</h3>
+        <h3 className="font-semibold">{t.providers}</h3>
         <ol className="divide-y divide-line">
           {rows.map((r, index) => (
             <li key={r.id} className="grid gap-3 py-4 lg:grid-cols-[auto_1fr_auto] lg:items-center">
               <div className="flex gap-1">
-                <Button type="button" size="sm" variant="ghost" aria-label="Posunout výš" disabled={index === 0} onClick={() => move(index, -1)}>
+                <Button type="button" size="sm" variant="ghost" aria-label={t.moveUp} disabled={index === 0} onClick={() => move(index, -1)}>
                   <ArrowUp className="size-4" aria-hidden />
                 </Button>
-                <Button type="button" size="sm" variant="ghost" aria-label="Posunout níž" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
+                <Button type="button" size="sm" variant="ghost" aria-label={t.moveDown} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
                   <ArrowDown className="size-4" aria-hidden />
                 </Button>
               </div>
@@ -140,31 +153,31 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
                   <span className="text-sm text-muted">
                     {r.id} · {r.model}
                   </span>
-                  {r.configured ? <Badge tone="success">Nakonfigurováno</Badge> : <Badge tone="warning">Chybí API klíč</Badge>}
-                  {r.unavailableUntil && <Badge tone="danger">Dočasně nedostupný</Badge>}
+                  {r.configured ? <Badge tone="success">{t.configured}</Badge> : <Badge tone="warning">{t.missingKey}</Badge>}
+                  {r.unavailableUntil && <Badge tone="danger">{t.unavailable}</Badge>}
                 </div>
                 <p className="mt-1 text-xs text-muted">{voiceProviderLabels[r.id].description}</p>
                 {r.unavailableUntil && (
                   <p className="mt-1 text-xs text-danger">
-                    Do {new Date(r.unavailableUntil).toLocaleTimeString('cs-CZ')}: {r.unavailableReason}{' '}
+                    {t.unavailableUntil(new Date(r.unavailableUntil).toLocaleTimeString(intlLocale(locale)), r.unavailableReason ?? '')}{' '}
                     <button type="button" className="underline" onClick={() => start(async () => void (await resetProviderAction(r.id), router.refresh()))}>
-                      Obnovit hned
+                      {t.resetNow}
                     </button>
                   </p>
                 )}
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={r.enabled} onChange={(e) => update(index, { enabled: e.target.checked })} className="size-4 accent-accent" />
-                Povolen
+                {t.providerEnabled}
               </label>
               <div className="grid grid-cols-3 gap-3 lg:col-span-3">
-                <Field label="Denní limit (USD)" htmlFor={`${r.id}-daily`}>
+                <Field label={t.dailyLimit} htmlFor={`${r.id}-daily`}>
                   <Input id={`${r.id}-daily`} inputMode="decimal" value={r.daily} onChange={(e) => update(index, { daily: e.target.value })} />
                 </Field>
-                <Field label="Měsíční limit (USD)" htmlFor={`${r.id}-monthly`}>
+                <Field label={t.monthlyLimit} htmlFor={`${r.id}-monthly`}>
                   <Input id={`${r.id}-monthly`} inputMode="decimal" value={r.monthly} onChange={(e) => update(index, { monthly: e.target.value })} />
                 </Field>
-                <Field label="Odhad ceny za minutu (USD)" htmlFor={`${r.id}-estimate`} hint="Hovor si předem rezervuje odhad × max. délka.">
+                <Field label={t.estimate} htmlFor={`${r.id}-estimate`} hint={t.estimateHint}>
                   <Input id={`${r.id}-estimate`} inputMode="decimal" value={r.estimate} onChange={(e) => update(index, { estimate: e.target.value })} />
                 </Field>
               </div>
@@ -175,33 +188,34 @@ export function VoiceSettingsForm({ settings, providers }: { settings: Settings;
       </Card>
 
       <Card className="grid gap-4 sm:grid-cols-3">
-        <h3 className="font-semibold sm:col-span-3">Globální limity</h3>
-        <Field label="Denní rozpočet (USD)" htmlFor="globalDaily">
+        <h3 className="font-semibold sm:col-span-3">{t.globalLimits}</h3>
+        <Field label={t.globalDaily} htmlFor="globalDaily">
           <Input id="globalDaily" name="globalDaily" inputMode="decimal" value={globalDaily} onChange={(e) => setGlobalDaily(e.target.value)} />
         </Field>
-        <Field label="Měsíční rozpočet (USD)" htmlFor="globalMonthly">
+        <Field label={t.globalMonthly} htmlFor="globalMonthly">
           <Input id="globalMonthly" name="globalMonthly" inputMode="decimal" defaultValue={microsToUsdString(settings.globalMonthlyBudgetMicros)} />
         </Field>
-        <Field label="Práh pro fallback (%)" htmlFor="fallbackThresholdPercent" hint="Nad prahem se placení provideři přeskočí.">
+        <Field label={t.threshold} htmlFor="fallbackThresholdPercent" hint={t.thresholdHint}>
           <Input id="fallbackThresholdPercent" name="fallbackThresholdPercent" inputMode="numeric" defaultValue={settings.fallbackThresholdPercent} />
         </Field>
-        <Field label="Max. souběžných hovorů" htmlFor="maxConcurrentCalls">
+        <Field label={t.maxConcurrent} htmlFor="maxConcurrentCalls">
           <Input id="maxConcurrentCalls" name="maxConcurrentCalls" inputMode="numeric" defaultValue={settings.maxConcurrentCalls} />
         </Field>
-        <Field label="Max. placených hovorů denně" htmlFor="maxDailyPaidCalls">
+        <Field label={t.maxDailyPaid} htmlFor="maxDailyPaidCalls">
           <Input id="maxDailyPaidCalls" name="maxDailyPaidCalls" inputMode="numeric" defaultValue={settings.maxDailyPaidCalls} />
         </Field>
       </Card>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       <Button type="submit" disabled={pending}>
-        {pending ? 'Ukládám…' : 'Uložit nastavení recepční'}
+        {pending ? t.saving : t.save}
       </Button>
     </form>
   );
 }
 
 function ReservationNote({ estimate, daily, globalDaily, maxCallSeconds }: { estimate: string; daily: string; globalDaily: string; maxCallSeconds: string }) {
+  const { m } = useI18n();
   const perMinute = parseUsdToMicros(estimate);
   const seconds = Number(maxCallSeconds);
   if (perMinute === null || !Number.isInteger(seconds) || seconds <= 0) return null;
@@ -210,8 +224,8 @@ function ReservationNote({ estimate, daily, globalDaily, maxCallSeconds }: { est
   const tooHigh = limits.some((limit) => reservation > limit);
   return (
     <p className={`text-xs lg:col-span-3 ${tooHigh ? 'text-danger' : 'text-muted'}`}>
-      Jeden hovor si rezervuje {microsToUsdString(reservation)} USD.
-      {tooHigh && ' To je víc než denní limit, takže tento provider nebude vybrán. Zkraťte max. délku hovoru nebo zvyšte limit.'}
+      {m.admin.voice.reservationNote(microsToUsdString(reservation))}
+      {tooHigh && m.admin.voice.reservationTooHigh}
     </p>
   );
 }

@@ -2,7 +2,8 @@
  * Unit tests of the spoken form for the voice receptionist: phone numbers read digit by digit in
  * groups of three, reservation codes spelled character by character (also without digits when
  * returned by tools), ordinary words, short numbers, amounts, dates, times, prices and long IDs left
- * alone, 420 without plus read as a whole, and the usual Czech phone formats recognized.
+ * alone, 420 without plus read as a whole, and the usual Czech phone formats recognized. In English
+ * ('en'), digits and letters use English names with the same grouping and pauses.
  */
 import { describe, expect, it } from 'vitest';
 import { spellCode, spellPhone, toSpokenText } from '@/voice/speech-text';
@@ -59,5 +60,26 @@ describe('spoken form for the voice receptionist', () => {
     expect(toSpokenText('Číslo 00420 732 123 456.')).toBe(`Číslo plus čtyři, dva, nula. ${spoken}.`);
     expect(toSpokenText('Číslo 732 12 34 56.')).toBe(`Číslo ${spoken}.`);
     expect(toSpokenText('(732123456)')).toBe(`(${spoken})`);
+  });
+});
+
+describe('spoken form in English', () => {
+  it('reads phone numbers digit by digit in groups of three', () => {
+    expect(spellPhone('732 123 456', 'en')).toBe('seven, three, two. one, two, three. four, five, six');
+    expect(spellPhone('+420 732 123 456', 'en')).toBe('plus four, two, zero. seven, three, two. one, two, three. four, five, six');
+  });
+
+  it('spells reservation codes with English letter names', () => {
+    expect(spellCode('K7M2QX', 'en')).toBe('kay, seven, em, two, cue, ex');
+    expect(spellCode('ABHWYZ', 'en')).toBe('ay, bee, aitch, double you, why, zee');
+  });
+
+  it('rewrites phone numbers and codes inside an English reply, leaving the rest untouched', () => {
+    const reply = 'Your code is K7M2QX. I will check the phone 732 123 456, is that right? The price is CZK 1,250, pickup 2026-12-02 at 08:00.';
+    expect(toSpokenText(reply, [], 'en')).toBe(
+      'Your code is kay, seven, em, two, cue, ex. I will check the phone seven, three, two. one, two, three. four, five, six, is that right? The price is CZK 1,250, pickup 2026-12-02 at 08:00.',
+    );
+    expect(toSpokenText('Your code is KXMPQR.', ['KXMPQR'], 'en')).toBe('Your code is kay, ex, em, pee, cue, ar.');
+    expect(toSpokenText('We have BAGELS and THANKS.', [], 'en')).toBe('We have BAGELS and THANKS.');
   });
 });
